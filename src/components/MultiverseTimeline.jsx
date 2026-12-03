@@ -1,52 +1,17 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   END_YEAR,
+  postYearToRatio,
   SPLIT_YEAR,
   START_YEAR,
   TIMELINE_EVENTS,
   TIMELINE_TICKS,
   UNIVERSES,
+  UNIVERSE_BOTTOM,
   UNIVERSE_TOP,
 } from '../data/multiverseData';
 
-// Horizontal segment geometry
-const START_X = 180;
-const SPLIT_X = 1040;
-const BRANCH_CURVE_WIDTH = 140;
-const BRANCH_END_X = SPLIT_X + BRANCH_CURVE_WIDTH; // 1180
-const TRANSITION_START_X = 1320;
-const TRANSITION_END_X = 1480;
-const END_X = 3900;
-const BASE_CANVAS_WIDTH = 4080;
-
-// Vertical geometry
-const TOP_PADDING = 180;
-const ROW_GAP = 54;
-const BOTTOM_PADDING = 90;
-const MIN_Y = TOP_PADDING;
-const MAX_Y = TOP_PADDING + (UNIVERSES.length - 1) * ROW_GAP;
-const CANVAS_HEIGHT = MAX_Y + BOTTOM_PADDING;
-
-function getUniverseY(universeNumber) {
-  const index = UNIVERSE_TOP - universeNumber;
-  return TOP_PADDING + index * ROW_GAP;
-}
-
-const ORIGIN_Y = (MIN_Y + MAX_Y) / 2;
-
-function getSpreadY(activeIndex, activeCount) {
-  if (activeCount <= 1) return ORIGIN_Y;
-  return MIN_Y + (activeIndex / (activeCount - 1)) * (MAX_Y - MIN_Y);
-}
-
-function yearToX(year) {
-  if (year <= SPLIT_YEAR) {
-    const ratio = (year - START_YEAR) / (SPLIT_YEAR - START_YEAR);
-    return START_X + ratio * (SPLIT_X - START_X);
-  }
-  const ratio = (year - SPLIT_YEAR) / (END_YEAR - SPLIT_YEAR);
-  return SPLIT_X + ratio * (END_X - SPLIT_X);
-}
+const ZOOM_LEVELS = [1, 2, 4];
 
 function formatYear(year) {
   return year < 0 ? `${Math.abs(year)} BC` : `${year} AD`;
@@ -56,57 +21,254 @@ export default function MultiverseTimeline() {
   const scrollContainerRef = useRef(null);
   const [selectedEventId, setSelectedEventId] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [canvasWidth, setCanvasWidth] = useState(BASE_CANVAS_WIDTH);
 
-  // Post-fracture universe visibility state (all 20 active initially)
+  const [hZoom, setHZoom] = useState(2);
+  const [vZoom, setVZoom] = useState(1);
+  const [viewportSize, setViewportSize] = useState({ width: 1280, height: 720 });
+
+  // Active post-fracture universes (all 20 active initially)
   const [activeUniverses, setActiveUniverses] = useState(() => new Set(UNIVERSES));
-  const [isToggleBarOpen, setIsToggleBarOpen] = useState(true);
 
-  const dragState = useRef({ active: false, startX: 0, scrollLeft: 0, moved: false });
+  // Universe selection modal state:
+  // null = closed, { type: 'all' } = all 20 universes, { type: 'range', min, max } = #8XX - #8YY
+  const [modalConfig, setModalConfig] = useState(null);
+  const [draftUniverses, setDraftUniverses] = useState(() => new Set(UNIVERSES));
 
-  const isOnlyOneActive = activeUniverses.size === 1;
+  const dragState = useRef({
+    active: false,
+    startX: 0,
+    startY: 0,
+    scrollLeft: 0,
+    scrollTop: 0,
+    moved: false,
+  });
+  const hAnchorRatioRef = useRef(null);
+  const vAnchorRatioRef = useRef(null);
+
+  // Measure available scroll viewport width & height
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const updateSize = () => {
+      if (container.clientWidth > 0 && container.clientHeight > 0) {
+        setViewportSize({
+          width: container.clientWidth,
+          height: container.clientHeight,
+        });
+      }
+    };
+
+    updateSize();
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(container);
+
+    return () => observer.disconnect();
+  }, []);
+
+  // Compute responsive horizontal & vertical geometry from viewportSize, hZoom, and vZoom
+  const layout = useMemo(() => {
+    // Horizontal layout
+        const baseWidth = Math.max(720, viewportSize.width);
+    const canvasWidth = hZoom === 1 ? viewportSize.width : baseWidth * hZoom;
+
+    const startX = Math.min(90, Math.max(52, Math.round(canvasWidth * 0.042)));
+    const primeSpan = Math.min(180, Math.max(88, Math.round(canvasWidth * 0.055)));
+    const splitX = startX + primeSpan;
+
+    const branchCurveWidth = Math.max(56, Math.round(canvasWidth * 0.04));
+    const branchEndX = splitX + branchCurveWidth;
+
+    const fractureLabelSpace = hZoom === 1 ? 104 : 120;
+    const transitionStartX = branchEndX + fractureLabelSpace;
+    const transitionWidth = Math.max(68, Math.round(canvasWidth * 0.045));
+    const transitionEndX = transitionStartX + transitionWidth;
+    const postStartX = transitionEndX + (hZoom === 1 ? 82 : 108);
+    const endX = canvasWidth - Math.max(44, Math.round(canvasWidth * 0.03));
+
+    const yearToX = (year) => {
+      if (year <= SPLIT_YEAR) {
+        const ratio = (year - START_YEAR) / (SPLIT_YEAR - START_YEAR);
+        return startX + ratio * (splitX - startX);
+      }
+      const ratio = postYearToRatio(year);
+      return postStartX + ratio * (endX - postStartX);
+    };
+
+    // Vertical layout
+    const baseHeight = Math.max(480, viewportSize.height);
+    const canvasHeight = vZoom === 1 ? viewportSize.height : baseHeight * vZoom;
+
+    const tickLabelY = 24;
+    const tickLineStartY = 36;
+    const topPadding = vZoom === 1 ? 62 : 76;
+    const bottomPadding = vZoom === 1 ? 24 : 52;
+
+    const minY = topPadding;
+    const maxY = Math.max(minY + 220, canvasHeight - bottomPadding);
+    const rowGap = (maxY - minY) / (UNIVERSES.length - 1);
+    const originY = (minY + maxY) / 2;
+
+    const getUniverseY = (universeNumber) => {
+      const index = UNIVERSE_TOP - universeNumber;
+      return minY + index * rowGap;
+    };
+
+    return {
+      canvasWidth,
+      canvasHeight,
+      startX,
+      splitX,
+      branchCurveWidth,
+      branchEndX,
+      transitionStartX,
+      transitionEndX,
+      endX,
+      yearToX,
+      minY,
+      maxY,
+      rowGap,
+      originY,
+      tickLabelY,
+      tickLineStartY,
+      getUniverseY,
+    };
+  }, [viewportSize, hZoom, vZoom]);
+
+  // Preserve horizontal scroll center when changing horizontal zoom
+  useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    if (hZoom === 1) {
+      container.scrollLeft = 0;
+      hAnchorRatioRef.current = null;
+      return;
+    }
+
+    if (hAnchorRatioRef.current !== null) {
+      const targetCenter = hAnchorRatioRef.current * layout.canvasWidth;
+      container.scrollLeft = Math.max(0, targetCenter - container.clientWidth / 2);
+      hAnchorRatioRef.current = null;
+    }
+  }, [hZoom, layout.canvasWidth]);
+
+  // Preserve vertical scroll center when changing vertical zoom
+  useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    if (vZoom === 1) {
+      container.scrollTop = 0;
+      vAnchorRatioRef.current = null;
+      return;
+    }
+
+    if (vAnchorRatioRef.current !== null) {
+      const targetCenter = vAnchorRatioRef.current * layout.canvasHeight;
+      container.scrollTop = Math.max(0, targetCenter - container.clientHeight / 2);
+      vAnchorRatioRef.current = null;
+    }
+  }, [vZoom, layout.canvasHeight]);
+
+  // Escape closes modal first, or open popover
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (modalConfig) {
+          setModalConfig(null);
+        } else {
+          setSelectedEventId(null);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modalConfig]);
+
   const visibleUniverses = useMemo(
     () => UNIVERSES.filter((u) => activeUniverses.has(u)),
     [activeUniverses]
   );
 
-  // Map each active universe to its evenly spread post-transition Y coordinate
-  const spreadYByUniverse = useMemo(() => {
-    const map = new Map();
-    visibleUniverses.forEach((u, index) => {
-      map.set(u, getSpreadY(index, visibleUniverses.length));
-    });
-    return map;
-  }, [visibleUniverses]);
-
-  // Compute thin dashed gap lines whenever >= 1 disabled timeline sits between 2 active ones
-  const disabledGapLines = useMemo(() => {
+  // Compute spread Y coordinates for active timelines AND dotted lines for disabled groups
+  // Range tags always satisfy XX < YY (#8XX - #8YY)
+  const { spreadYByUniverse, disabledGapLines, gapYByDisabledUniverse } = useMemo(() => {
+    const spreadMap = new Map();
     const gaps = [];
-    for (let i = 0; i < visibleUniverses.length - 1; i += 1) {
+    const disabledTargetMap = new Map();
+
+    const activeCount = visibleUniverses.length;
+    const { minY, maxY, originY } = layout;
+
+    const topActive = visibleUniverses[0];
+    const bottomActive = visibleUniverses[activeCount - 1];
+    const hasTopDisabled = topActive < UNIVERSE_TOP;
+    const hasBottomDisabled = bottomActive > UNIVERSE_BOTTOM;
+
+    let activeGap;
+    if (activeCount === 1) {
+      spreadMap.set(topActive, originY);
+      activeGap = Math.min(240, (maxY - minY) * 0.48);
+    } else {
+      const topSlots = hasTopDisabled ? 0.5 : 0;
+      const bottomSlots = hasBottomDisabled ? 0.5 : 0;
+      const totalUnits = topSlots + (activeCount - 1) + bottomSlots;
+      activeGap = (maxY - minY) / totalUnits;
+
+      visibleUniverses.forEach((u, index) => {
+        spreadMap.set(u, minY + (topSlots + index) * activeGap);
+      });
+    }
+
+    const halfGap = activeGap * 0.5;
+
+    const pushGap = (prefix, minNum, maxNum, gapY) => {
+      const tag = minNum === maxNum ? `#${minNum}` : `#${minNum} - #${maxNum}`;
+      gaps.push({
+        id: `gap-${prefix}-${minNum}-${maxNum}`,
+        y: gapY,
+        tag,
+        minNum,
+        maxNum,
+      });
+      for (let u = minNum; u <= maxNum; u += 1) {
+        disabledTargetMap.set(u, gapY);
+      }
+    };
+
+    // 1. Top outer disabled group (#833 side) -> half a gap above top active timeline
+    if (hasTopDisabled) {
+      const minNum = topActive + 1;
+      const maxNum = UNIVERSE_TOP;
+      pushGap('top', minNum, maxNum, spreadMap.get(topActive) - halfGap);
+    }
+
+    // 2. Middle disabled groups between consecutive active timelines
+    for (let i = 0; i < activeCount - 1; i += 1) {
       const upperActive = visibleUniverses[i];
       const lowerActive = visibleUniverses[i + 1];
-      const disabledCount = upperActive - lowerActive - 1;
-
-      if (disabledCount >= 1) {
-        const firstDisabled = upperActive - 1;
-        const lastDisabled = lowerActive + 1;
-        const upperY = spreadYByUniverse.get(upperActive);
-        const lowerY = spreadYByUniverse.get(lowerActive);
-        const gapY = (upperY + lowerY) / 2;
-        const tag =
-          firstDisabled === lastDisabled
-            ? `#${firstDisabled}`
-            : `#${firstDisabled}-#${lastDisabled}`;
-
-        gaps.push({
-          id: `gap-${firstDisabled}-${lastDisabled}`,
-          y: gapY,
-          tag,
-        });
+      if (upperActive - lowerActive - 1 >= 1) {
+        const minNum = lowerActive + 1;
+        const maxNum = upperActive - 1;
+        const gapY = (spreadMap.get(upperActive) + spreadMap.get(lowerActive)) / 2;
+        pushGap('mid', minNum, maxNum, gapY);
       }
     }
-    return gaps;
-  }, [visibleUniverses, spreadYByUniverse]);
+
+    // 3. Bottom outer disabled group (#814 side) -> half a gap below bottom active timeline
+    if (hasBottomDisabled) {
+      const minNum = UNIVERSE_BOTTOM;
+      const maxNum = bottomActive - 1;
+      pushGap('bot', minNum, maxNum, spreadMap.get(bottomActive) + halfGap);
+    }
+
+    return {
+      spreadYByUniverse: spreadMap,
+      disabledGapLines: gaps,
+      gapYByDisabledUniverse: disabledTargetMap,
+    };
+  }, [visibleUniverses, layout]);
 
   const selectedEvent =
     TIMELINE_EVENTS.find(
@@ -115,40 +277,33 @@ export default function MultiverseTimeline() {
         (evt.universe === null || activeUniverses.has(evt.universe))
     ) || null;
 
-  // Ensure timelines always reach the right screen edge even on ultrawide displays
-  useEffect(() => {
+  const handleHorizontalZoomChange = (nextZoom) => {
+    if (nextZoom === hZoom) return;
     const container = scrollContainerRef.current;
-    if (!container) return;
+    if (container && layout.canvasWidth > 0) {
+      const currentCenter = container.scrollLeft + container.clientWidth / 2;
+      hAnchorRatioRef.current = currentCenter / layout.canvasWidth;
+    }
+    setHZoom(nextZoom);
+  };
 
-    const updateWidth = () => {
-      setCanvasWidth(Math.max(BASE_CANVAS_WIDTH, container.clientWidth));
-    };
+  const handleVerticalZoomChange = (nextZoom) => {
+    if (nextZoom === vZoom) return;
+    const container = scrollContainerRef.current;
+    if (container && layout.canvasHeight > 0) {
+      const currentCenter = container.scrollTop + container.clientHeight / 2;
+      vAnchorRatioRef.current = currentCenter / layout.canvasHeight;
+    }
+    setVZoom(nextZoom);
+  };
 
-    updateWidth();
-    const observer = new ResizeObserver(updateWidth);
-    observer.observe(container);
-
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setSelectedEventId(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  const toggleUniverse = (universeNumber) => {
+  // Immediate toggle when clicking a Universe #8XX or #8XX tag
+  const toggleUniverseImmediate = (universeNumber) => {
     if (activeUniverses.has(universeNumber)) {
-      if (activeUniverses.size <= 1) return;
-
+      if (activeUniverses.size <= 1) return; // Enforce minimum 1 active timeline
       const next = new Set(activeUniverses);
       next.delete(universeNumber);
       setActiveUniverses(next);
-
       if (selectedEvent?.universe === universeNumber) {
         setSelectedEventId(null);
       }
@@ -159,24 +314,76 @@ export default function MultiverseTimeline() {
     }
   };
 
-  const enableAllUniverses = () => {
-    setActiveUniverses(new Set(UNIVERSES));
+  // Modal openers
+  const openAllUniversesModal = () => {
+    setDraftUniverses(new Set(activeUniverses));
+    setModalConfig({ type: 'all' });
   };
 
-  const isolateSingleUniverse = () => {
-    const firstActive = visibleUniverses[0] ?? UNIVERSES[0];
-    setActiveUniverses(new Set([firstActive]));
+  const openRangeModal = (minNum, maxNum) => {
+    setDraftUniverses(new Set(activeUniverses));
+    setModalConfig({ type: 'range', min: minNum, max: maxNum });
+  };
+
+  const closeUniverseModal = () => {
+    setModalConfig(null);
+  };
+
+  const modalUniverses = useMemo(() => {
+    if (!modalConfig) return [];
+    if (modalConfig.type === 'all') return UNIVERSES;
+    const list = [];
+    for (let u = modalConfig.min; u <= modalConfig.max; u += 1) {
+      list.push(u);
+    }
+    return list;
+  }, [modalConfig]);
+
+  const toggleDraftUniverse = (universeNumber) => {
+    setDraftUniverses((prev) => {
+      const next = new Set(prev);
+      if (next.has(universeNumber)) {
+        if (next.size <= 1) return prev; // At least 1 timeline must stay selected overall
+        next.delete(universeNumber);
+      } else {
+        next.add(universeNumber);
+      }
+      return next;
+    });
+  };
+
+  const selectAllInModal = () => {
+    setDraftUniverses((prev) => {
+      const next = new Set(prev);
+      modalUniverses.forEach((u) => next.add(u));
+      return next;
+    });
+  };
+
+  const confirmUniverseSelection = () => {
+    if (draftUniverses.size < 1) return;
+    const committed = new Set(draftUniverses);
+    setActiveUniverses(committed);
     if (
       selectedEvent &&
       selectedEvent.universe !== null &&
-      selectedEvent.universe !== firstActive
+      !committed.has(selectedEvent.universe)
     ) {
       setSelectedEventId(null);
     }
+    setModalConfig(null);
   };
 
+  const canPan = hZoom > 1 || vZoom > 1;
+
   const handleMouseDown = (e) => {
-    if (e.target.closest('.timeline-dot') || e.target.closest('.event-popover')) {
+    if (!canPan) return;
+    if (
+      e.target.closest('.timeline-dot') ||
+      e.target.closest('.event-popover') ||
+      e.target.closest('.universe-label') ||
+      e.target.closest('.sticky-short-tag')
+    ) {
       return;
     }
     const container = scrollContainerRef.current;
@@ -185,7 +392,9 @@ export default function MultiverseTimeline() {
     dragState.current = {
       active: true,
       startX: e.pageX - container.offsetLeft,
+      startY: e.pageY - container.offsetTop,
       scrollLeft: container.scrollLeft,
+      scrollTop: container.scrollTop,
       moved: false,
     };
     setIsDragging(true);
@@ -197,11 +406,19 @@ export default function MultiverseTimeline() {
     if (!container) return;
 
     const x = e.pageX - container.offsetLeft;
-    const walk = x - dragState.current.startX;
-    if (Math.abs(walk) > 4) {
+    const y = e.pageY - container.offsetTop;
+    const walkX = x - dragState.current.startX;
+    const walkY = y - dragState.current.startY;
+
+    if (Math.abs(walkX) > 4 || Math.abs(walkY) > 4) {
       dragState.current.moved = true;
     }
-    container.scrollLeft = dragState.current.scrollLeft - walk;
+    if (hZoom > 1) {
+      container.scrollLeft = dragState.current.scrollLeft - walkX;
+    }
+    if (vZoom > 1) {
+      container.scrollTop = dragState.current.scrollTop - walkY;
+    }
   };
 
   const handleMouseUpOrLeave = () => {
@@ -211,128 +428,131 @@ export default function MultiverseTimeline() {
 
   const handleCanvasClick = (e) => {
     if (dragState.current.moved) return;
-    if (!e.target.closest('.timeline-dot') && !e.target.closest('.event-popover')) {
+    if (
+      !e.target.closest('.timeline-dot') &&
+      !e.target.closest('.event-popover') &&
+      !e.target.closest('.universe-label') &&
+      !e.target.closest('.sticky-short-tag')
+    ) {
       setSelectedEventId(null);
     }
   };
 
-  const scrollToYear = (year) => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
-    const targetX = yearToX(year) - container.clientWidth * 0.35;
-    container.scrollTo({
-      left: Math.max(0, targetX),
-      behavior: 'smooth',
-    });
+  const getEventX = (evt) => {
+    if (evt.year === SPLIT_YEAR) return layout.splitX;
+    return layout.yearToX(evt.year);
   };
 
-  // Event dot Y uses spreadY after Transition X (all post-40AD events sit > TRANSITION_END_X)
   const getEventY = (evt) => {
-    if (evt.universe === null) return ORIGIN_Y;
-    return spreadYByUniverse.get(evt.universe) ?? getUniverseY(evt.universe);
+    if (evt.universe === null) return layout.originY;
+    return spreadYByUniverse.get(evt.universe) ?? layout.getUniverseY(evt.universe);
   };
+
+  const {
+    canvasWidth,
+    canvasHeight,
+    startX,
+    splitX,
+    branchCurveWidth,
+    branchEndX,
+    transitionStartX,
+    transitionEndX,
+    yearToX,
+    originY,
+    tickLabelY,
+    tickLineStartY,
+    getUniverseY,
+  } = layout;
+
+  const isCompactX = hZoom === 1;
+  const isCompactY = vZoom === 1;
+  const isOnlyOneActive = activeUniverses.size === 1;
+
+  const selectedEventY = selectedEvent ? getEventY(selectedEvent) : 0;
+  const showPopoverBelow = selectedEventY < layout.originY;
+  const isOnlyOneDraft = draftUniverses.size === 1;
+  const selectedInModalCount = modalUniverses.filter((u) => draftUniverses.has(u)).length;
 
   return (
     <div className="multiverse-shell">
       <header className="multiverse-header">
         <div className="header-title-group">
-          <h1>Multiverse Timeline</h1>
+          <h1>UCM timeline</h1>
           <p>
-            Prime timeline from <strong>6942 BC</strong> fracturing into{' '}
-            <strong>20 parallel universes</strong> at <strong>40 AD</strong> (#833 – #814)
+            Project by{' '}
+            <a
+              href="https://undarfly.netlify.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="subtitle-link"
+            >
+              Undarfly Universe
+            </a>
+            , since 2023 Sept.
           </p>
         </div>
 
-        <div className="header-controls">
-          <button type="button" onClick={() => scrollToYear(-6942)}>
-            6942 BC Origin
-          </button>
-          <button type="button" onClick={() => scrollToYear(40)}>
-            40 AD Fracture
-          </button>
-          <button type="button" onClick={() => scrollToYear(1600)}>
-            Multiverse Era
-          </button>
-          <button
-            type="button"
-            className={`toggle-bar-btn ${isToggleBarOpen ? 'is-open' : ''}`}
-            aria-expanded={isToggleBarOpen}
-            onClick={() => setIsToggleBarOpen((prev) => !prev)}
-          >
-            Universes ({activeUniverses.size}/{UNIVERSES.length}){' '}
-            {isToggleBarOpen ? '▴' : '▾'}
-          </button>
+        <div className="header-right">
+          <div className="header-controls">
+            <button type="button" onClick={openAllUniversesModal}>
+              Universes ({activeUniverses.size}/{UNIVERSES.length})
+            </button>
+          </div>
+
+          {/* Top-right Horizontal & Vertical 1x / 2x / 4x Zoom Toggles */}
+          <div className="zoom-controls-group">
+            <div
+              className="zoom-toggle"
+              role="group"
+              aria-label="Horizontal zoom level"
+              title="Horizontal zoom"
+            >
+              <span className="zoom-axis-label" aria-hidden="true">
+                ↔
+              </span>
+              {ZOOM_LEVELS.map((level) => (
+                <button
+                  key={`h-${level}`}
+                  type="button"
+                  aria-pressed={hZoom === level}
+                  className={`zoom-btn ${hZoom === level ? 'is-active' : ''}`}
+                  onClick={() => handleHorizontalZoomChange(level)}
+                >
+                  {level}x
+                </button>
+              ))}
+            </div>
+
+            <div
+              className="zoom-toggle"
+              role="group"
+              aria-label="Vertical zoom level"
+              title="Vertical zoom"
+            >
+              <span className="zoom-axis-label" aria-hidden="true">
+                ↕
+              </span>
+              {ZOOM_LEVELS.map((level) => (
+                <button
+                  key={`v-${level}`}
+                  type="button"
+                  aria-pressed={vZoom === level}
+                  className={`zoom-btn ${vZoom === level ? 'is-active' : ''}`}
+                  onClick={() => handleVerticalZoomChange(level)}
+                >
+                  {level}x
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </header>
 
-      {/* Post-Fracture Timeline Toggle Panel */}
-      {isToggleBarOpen && (
-        <section
-          className="universe-toggle-bar"
-          aria-label="Post-fracture timeline visibility controls"
-        >
-          <div className="universe-toggle-summary">
-            <span className="toggle-bar-heading">Post-Fracture Timelines</span>
-            <span className="toggle-bar-status">
-              {activeUniverses.size} / {UNIVERSES.length} on
-              {isOnlyOneActive && (
-                <span className="min-one-badge"> · Min 1 required</span>
-              )}
-            </span>
-            <div className="toggle-bar-actions">
-              <button
-                type="button"
-                className="action-chip"
-                onClick={enableAllUniverses}
-                disabled={activeUniverses.size === UNIVERSES.length}
-              >
-                All On
-              </button>
-              <button
-                type="button"
-                className="action-chip"
-                onClick={isolateSingleUniverse}
-                disabled={isOnlyOneActive}
-              >
-                Isolate 1
-              </button>
-            </div>
-          </div>
-
-          <div className="universe-pill-grid">
-            {UNIVERSES.map((universeNumber) => {
-              const isOn = activeUniverses.has(universeNumber);
-              const isLocked = isOn && isOnlyOneActive;
-
-              return (
-                <button
-                  key={universeNumber}
-                  type="button"
-                  aria-pressed={isOn}
-                  disabled={isLocked}
-                  title={
-                    isLocked
-                      ? 'At least 1 timeline must stay on'
-                      : `Toggle Universe #${universeNumber} ${isOn ? 'off' : 'on'}`
-                  }
-                  className={`universe-pill ${isOn ? 'is-on' : 'is-off'} ${
-                    isLocked ? 'is-locked' : ''
-                  }`}
-                  onClick={() => toggleUniverse(universeNumber)}
-                >
-                  <span className="pill-dot" />
-                  <span>#{universeNumber}</span>
-                  {isLocked && <span className="pill-lock">🔒</span>}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
       <div
         ref={scrollContainerRef}
-        className={`timeline-scroll-area ${isDragging ? 'is-dragging' : ''}`}
+        className={`timeline-scroll-area ${hZoom === 1 ? 'is-fit-x' : ''} ${
+          vZoom === 1 ? 'is-fit-y' : ''
+        } ${isDragging ? 'is-dragging' : ''}`}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUpOrLeave}
@@ -341,53 +561,55 @@ export default function MultiverseTimeline() {
       >
         <div
           className="timeline-canvas"
-          style={{ width: `${canvasWidth}px`, height: `${CANVAS_HEIGHT}px` }}
+          style={{ width: `${canvasWidth}px`, height: `${canvasHeight}px` }}
         >
-          {/* SVG Layer: Timeline lines, fracture curves, transition X, and dashed gaps */}
+          {/* SVG Layer: Timeline lines, fracture curves, transition X, and dotted gaps */}
           <svg
             className="timeline-svg"
             width={canvasWidth}
-            height={CANVAS_HEIGHT}
-            viewBox={`0 0 ${canvasWidth} ${CANVAS_HEIGHT}`}
+            height={canvasHeight}
+            viewBox={`0 0 ${canvasWidth} ${canvasHeight}`}
           >
             <defs>
-              {/* Smooth fade-out at Transition X for disabled timelines */}
+              {/* Slight fade across Transition X for disabled lines connecting to dotted lines */}
               <linearGradient
-                id="disabled-fade-out"
+                id="disabled-transition-fade"
                 gradientUnits="userSpaceOnUse"
-                x1={TRANSITION_START_X}
+                x1={transitionStartX}
                 y1="0"
-                x2={TRANSITION_START_X + 90}
+                x2={transitionEndX}
                 y2="0"
               >
-                <stop offset="0%" stopColor="#b6ff00" stopOpacity="0.35" />
-                <stop offset="100%" stopColor="#b6ff00" stopOpacity="0" />
+                <stop offset="0%" stopColor="#b6ff00" stopOpacity="0.78" />
+                <stop offset="100%" stopColor="#b6ff00" stopOpacity="0.48" />
               </linearGradient>
             </defs>
 
             {/* Vertical Year Guide Lines */}
             {TIMELINE_TICKS.map((tick) => {
-              const x = yearToX(tick.year);
+              const x = tick.year === SPLIT_YEAR ? splitX : yearToX(tick.year);
               const isSplit = tick.year === SPLIT_YEAR;
+              const labelText = isCompactX && isSplit ? '40 AD' : tick.label;
+
               return (
                 <g key={tick.year}>
                   <line
                     x1={x}
-                    y1={70}
+                    y1={tickLineStartY}
                     x2={x}
-                    y2={CANVAS_HEIGHT - 30}
+                    y2={canvasHeight - 14}
                     stroke={isSplit ? '#b6ff00' : 'rgba(182, 255, 0, 0.16)'}
                     strokeWidth={isSplit ? 1.5 : 1}
                     strokeDasharray={isSplit ? '6 6' : '4 8'}
                   />
                   <text
                     x={x}
-                    y={48}
+                    y={tickLabelY}
                     textAnchor="middle"
                     fill="#b6ff00"
-                    className="tick-label"
+                    className={`tick-label ${isCompactX ? 'is-compact' : ''}`}
                   >
-                    {tick.label}
+                    {labelText}
                   </text>
                 </g>
               );
@@ -396,33 +618,44 @@ export default function MultiverseTimeline() {
             {/* Single Prime Timeline extending to the left edge (x = 0 -> 40 AD) */}
             <line
               x1={0}
-              y1={ORIGIN_Y}
-              x2={SPLIT_X}
-              y2={ORIGIN_Y}
+              y1={originY}
+              x2={splitX}
+              y2={originY}
               stroke="rgba(182, 255, 0, 0.28)"
-              strokeWidth={10}
+              strokeWidth={isCompactY ? 7 : 10}
             />
             <line
               x1={0}
-              y1={ORIGIN_Y}
-              x2={SPLIT_X}
-              y2={ORIGIN_Y}
+              y1={originY}
+              x2={splitX}
+              y2={originY}
               stroke="#b6ff00"
-              strokeWidth={3.5}
+              strokeWidth={isCompactY ? 2.6 : 3.5}
             />
 
-            {/* 40 AD Fracture Segment (always fractures into all 20 timelines) + Transition X */}
+            {/* 40 AD Fracture Segment (all 20 timelines) + Clean Transition X */}
             {UNIVERSES.map((universeNumber) => {
               const origY = getUniverseY(universeNumber);
               const isOn = activeUniverses.has(universeNumber);
-              const ctrl1X = SPLIT_X + BRANCH_CURVE_WIDTH * 0.45;
-              const ctrl2X = SPLIT_X + BRANCH_CURVE_WIDTH * 0.55;
+              const ctrl1X = splitX + branchCurveWidth * 0.45;
+              const ctrl2X = splitX + branchCurveWidth * 0.55;
+              const transCtrl1X =
+                transitionStartX + (transitionEndX - transitionStartX) * 0.45;
+              const transCtrl2X =
+                transitionStartX + (transitionEndX - transitionStartX) * 0.55;
 
               if (!isOn) {
+                const targetGapY = gapYByDisabledUniverse.get(universeNumber) ?? origY;
+
                 const preTransitionPath = [
-                  `M ${SPLIT_X} ${ORIGIN_Y}`,
-                  `C ${ctrl1X} ${ORIGIN_Y}, ${ctrl2X} ${origY}, ${BRANCH_END_X} ${origY}`,
-                  `L ${TRANSITION_START_X} ${origY}`,
+                  `M ${splitX} ${originY}`,
+                  `C ${ctrl1X} ${originY}, ${ctrl2X} ${origY}, ${branchEndX} ${origY}`,
+                  `L ${transitionStartX} ${origY}`,
+                ].join(' ');
+
+                const transitionToDottedPath = [
+                  `M ${transitionStartX} ${origY}`,
+                  `C ${transCtrl1X} ${origY}, ${transCtrl2X} ${targetGapY}, ${transitionEndX} ${targetGapY}`,
                 ].join(' ');
 
                 return (
@@ -430,32 +663,26 @@ export default function MultiverseTimeline() {
                     <path
                       d={preTransitionPath}
                       fill="none"
-                      stroke="rgba(182, 255, 0, 0.35)"
-                      strokeWidth={1.6}
+                      stroke="rgba(182, 255, 0, 0.78)"
+                      strokeWidth={isCompactY ? 1.5 : 1.9}
                     />
-                    <line
-                      x1={TRANSITION_START_X}
-                      y1={origY}
-                      x2={TRANSITION_START_X + 90}
-                      y2={origY}
-                      stroke="url(#disabled-fade-out)"
-                      strokeWidth={1.6}
+                    <path
+                      d={transitionToDottedPath}
+                      fill="none"
+                      stroke="url(#disabled-transition-fade)"
+                      strokeWidth={isCompactY ? 1.4 : 1.7}
                     />
                   </g>
                 );
               }
 
               const spreadY = spreadYByUniverse.get(universeNumber);
-              const transCtrl1X =
-                TRANSITION_START_X + (TRANSITION_END_X - TRANSITION_START_X) * 0.45;
-              const transCtrl2X =
-                TRANSITION_START_X + (TRANSITION_END_X - TRANSITION_START_X) * 0.55;
 
               const fullActivePath = [
-                `M ${SPLIT_X} ${ORIGIN_Y}`,
-                `C ${ctrl1X} ${ORIGIN_Y}, ${ctrl2X} ${origY}, ${BRANCH_END_X} ${origY}`,
-                `L ${TRANSITION_START_X} ${origY}`,
-                `C ${transCtrl1X} ${origY}, ${transCtrl2X} ${spreadY}, ${TRANSITION_END_X} ${spreadY}`,
+                `M ${splitX} ${originY}`,
+                `C ${ctrl1X} ${originY}, ${ctrl2X} ${origY}, ${branchEndX} ${origY}`,
+                `L ${transitionStartX} ${origY}`,
+                `C ${transCtrl1X} ${origY}, ${transCtrl2X} ${spreadY}, ${transitionEndX} ${spreadY}`,
                 `L ${canvasWidth} ${spreadY}`,
               ].join(' ');
 
@@ -465,97 +692,140 @@ export default function MultiverseTimeline() {
                     d={fullActivePath}
                     fill="none"
                     stroke="rgba(182, 255, 0, 0.22)"
-                    strokeWidth={7}
+                    strokeWidth={isCompactY ? 5 : 7}
                   />
                   <path
                     d={fullActivePath}
                     fill="none"
                     stroke="#b6ff00"
-                    strokeWidth={2.2}
+                    strokeWidth={isCompactY ? 1.7 : 2.2}
                   />
                 </g>
               );
             })}
 
-            {/* Thin Dashed Lines for Disabled Gaps Between Active Timelines (no circles) */}
+            {/* Thin Dotted Lines for Disabled Gaps (middle + outer half-gaps, no circles) */}
             {disabledGapLines.map((gap) => (
               <line
                 key={gap.id}
-                x1={TRANSITION_END_X}
+                x1={transitionEndX}
                 y1={gap.y}
                 x2={canvasWidth}
                 y2={gap.y}
-                stroke="rgba(182, 255, 0, 0.55)"
-                strokeWidth={1.3}
-                strokeDasharray="6 6"
+                stroke="rgba(182, 255, 0, 0.48)"
+                strokeWidth={1.4}
+                strokeDasharray="2 6"
+                strokeLinecap="round"
               />
             ))}
 
             {/* 40 AD Fracture Anchor */}
-            <circle cx={SPLIT_X} cy={ORIGIN_Y} r={6} fill="#b6ff00" />
+            <circle cx={splitX} cy={originY} r={isCompactY ? 5 : 6} fill="#b6ff00" />
           </svg>
 
-          {/* Prime Timeline Label */}
-          <div
-            className="prime-label"
-            style={{ left: `${START_X + 16}px`, top: `${ORIGIN_Y - 34}px` }}
-          >
-            Prime Timeline · 6942 BC
-          </div>
-
-          {/* 40 AD Fracture Universe #8XX Labels (all 20 shown in fracture segment) */}
+          {/* 40 AD Fracture Universe #8XX Labels (clickable to toggle that timeline) */}
           {UNIVERSES.map((universeNumber) => {
             const isOn = activeUniverses.has(universeNumber);
+            const isLocked = isOn && isOnlyOneActive;
+
             return (
-              <div
+              <button
                 key={universeNumber}
-                className={`universe-label ${isOn ? '' : 'is-dimmed'}`}
+                type="button"
+                disabled={isLocked}
+                title={
+                  isLocked
+                    ? 'At least 1 timeline must stay on'
+                    : `Click to turn Universe #${universeNumber} ${isOn ? 'off' : 'on'}`
+                }
+                className={`universe-label ${isOn ? '' : 'is-dimmed'} ${
+                  isLocked ? 'is-locked' : ''
+                } ${isCompactX || isCompactY ? 'is-compact' : ''}`}
                 style={{
-                  left: `${BRANCH_END_X + 10}px`,
+                  left: `${branchEndX + 8}px`,
                   top: `${getUniverseY(universeNumber)}px`,
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleUniverseImmediate(universeNumber);
                 }}
               >
                 Universe #{universeNumber}
-              </div>
+              </button>
             );
           })}
 
-          {/* Sticky Post-Transition Tags (#8XX for active, #8XX / #8XX-#8YY for dashed gaps) */}
+          {/* Sticky Post-Transition Tags (#8XX toggles immediately; #8XX - #8YY opens range modal) */}
           <div
             className="post-transition-sticky-track"
             style={{
-              left: `${TRANSITION_END_X}px`,
-              width: `${canvasWidth - TRANSITION_END_X}px`,
+              left: `${transitionEndX}px`,
+              width: `${canvasWidth - transitionEndX}px`,
             }}
           >
             <div className="post-transition-sticky-column">
-              {visibleUniverses.map((universeNumber) => (
-                <div
-                  key={universeNumber}
-                  className="sticky-short-tag"
-                  style={{ top: `${spreadYByUniverse.get(universeNumber)}px` }}
-                >
-                  #{universeNumber}
-                </div>
-              ))}
+              {visibleUniverses.map((universeNumber) => {
+                const isLocked = isOnlyOneActive;
+                return (
+                  <button
+                    key={universeNumber}
+                    type="button"
+                    disabled={isLocked}
+                    title={
+                      isLocked
+                        ? 'At least 1 timeline must stay on'
+                        : `Click to turn Universe #${universeNumber} off`
+                    }
+                    className={`sticky-short-tag ${isLocked ? 'is-locked' : ''} ${
+                      isCompactY ? 'is-compact' : ''
+                    }`}
+                    style={{ top: `${spreadYByUniverse.get(universeNumber)}px` }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleUniverseImmediate(universeNumber);
+                    }}
+                  >
+                    #{universeNumber}
+                  </button>
+                );
+              })}
 
-              {disabledGapLines.map((gap) => (
-                <div
-                  key={gap.id}
-                  className="sticky-short-tag is-gap-tag"
-                  style={{ top: `${gap.y}px` }}
-                >
-                  {gap.tag}
-                </div>
-              ))}
+              {disabledGapLines.map((gap) => {
+                const isSingle = gap.minNum === gap.maxNum;
+                return (
+                  <button
+                    key={gap.id}
+                    type="button"
+                    title={
+                      isSingle
+                        ? `Click to turn Universe #${gap.minNum} on`
+                        : `Click to select universes in ${gap.tag}`
+                    }
+                    className={`sticky-short-tag is-gap-tag ${
+                      isCompactY ? 'is-compact' : ''
+                    }`}
+                    style={{ top: `${gap.y}px` }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (isSingle) {
+                        toggleUniverseImmediate(gap.minNum);
+                      } else {
+                        openRangeModal(gap.minNum, gap.maxNum);
+                      }
+                    }}
+                  >
+                    {gap.tag}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Interactive Event Dots (never placed on dashed gap lines) */}
+          {/* Interactive Event Dots (never placed on dotted gap lines) */}
           {TIMELINE_EVENTS.filter(
             (evt) => evt.universe === null || activeUniverses.has(evt.universe)
           ).map((evt) => {
-            const x = yearToX(evt.year);
+            const x = getEventX(evt);
             const y = getEventY(evt);
             const isSelected = evt.id === selectedEventId;
 
@@ -565,7 +835,9 @@ export default function MultiverseTimeline() {
                 type="button"
                 aria-label={`${evt.title} (${formatYear(evt.year)})`}
                 aria-expanded={isSelected}
-                className={`timeline-dot ${isSelected ? 'is-selected' : ''}`}
+                className={`timeline-dot ${isCompactY ? 'is-compact' : ''} ${
+                  isSelected ? 'is-selected' : ''
+                }`}
                 style={{ left: `${x}px`, top: `${y}px` }}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -575,26 +847,29 @@ export default function MultiverseTimeline() {
             );
           })}
 
-          {/* Hover Box Shown Above Selected Event Dot */}
+          {/* Hover Box Shown Above Selected Event Dot (or below if near top edge) */}
           {selectedEvent && (
             <div
-              className="event-popover"
+              className={`event-popover ${showPopoverBelow ? 'is-below' : ''}`}
               role="dialog"
               aria-label={selectedEvent.title}
               style={{
-                left: `${yearToX(selectedEvent.year)}px`,
-                top: `${getEventY(selectedEvent)}px`,
+                left: `${getEventX(selectedEvent)}px`,
+                top: `${selectedEventY}px`,
               }}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="event-popover-meta">
-                <span>{formatYear(selectedEvent.year)}</span>
+                <span>{selectedEvent.dateLabel || formatYear(selectedEvent.year)}</span>
                 <span>
                   {selectedEvent.universe === null
                     ? 'Prime Timeline'
                     : `Universe #${selectedEvent.universe}`}
                 </span>
               </div>
+              {selectedEvent.era && (
+                <div className="event-popover-era">{selectedEvent.era}</div>
+              )}
               <h2 className="event-popover-title">{selectedEvent.title}</h2>
               <p className="event-popover-desc">{selectedEvent.description}</p>
               <div className="event-popover-footer">
@@ -618,6 +893,93 @@ export default function MultiverseTimeline() {
           )}
         </div>
       </div>
+
+      {/* Universe Selection Modal (All 20 in 5x4 grid, or Range #8XX - #8YY) */}
+      {modalConfig && (
+        <div
+          className="universe-modal-backdrop"
+          role="presentation"
+          onClick={closeUniverseModal}
+        >
+          <div
+            className="universe-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="universe-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="universe-modal-header">
+              <div>
+                <h2 id="universe-modal-title">
+                  {modalConfig.type === 'all'
+                    ? 'Select Universes'
+                    : `Select Universes (#${modalConfig.min} - #${modalConfig.max})`}
+                </h2>
+                <p className="universe-modal-subtitle">
+                  {selectedInModalCount} of {modalUniverses.length} selected
+                  {isOnlyOneDraft && (
+                    <span className="min-one-badge"> · At least 1 total required</span>
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="action-chip"
+                onClick={selectAllInModal}
+                disabled={selectedInModalCount === modalUniverses.length}
+              >
+                Select All
+              </button>
+            </div>
+
+            <div className="universe-checkbox-grid">
+              {modalUniverses.map((universeNumber) => {
+                const isChecked = draftUniverses.has(universeNumber);
+                const isLocked = isChecked && isOnlyOneDraft;
+
+                return (
+                  <label
+                    key={universeNumber}
+                    className={`universe-checkbox-item ${
+                      isChecked ? 'is-checked' : ''
+                    } ${isLocked ? 'is-locked' : ''}`}
+                    title={
+                      isLocked
+                        ? 'At least 1 universe must stay selected'
+                        : `Universe #${universeNumber}`
+                    }
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      disabled={isLocked}
+                      onChange={() => toggleDraftUniverse(universeNumber)}
+                    />
+                    <span>#{universeNumber}</span>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="universe-modal-footer">
+              <button
+                type="button"
+                className="modal-btn modal-btn-close"
+                onClick={closeUniverseModal}
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                className="modal-btn modal-btn-confirm"
+                onClick={confirmUniverseSelection}
+              >
+                Confirm
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
