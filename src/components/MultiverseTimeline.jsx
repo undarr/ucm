@@ -477,7 +477,7 @@ export default function MultiverseTimeline() {
     <div className="multiverse-shell">
       <header className="multiverse-header">
         <div className="header-title-group">
-          <h1>UCM timeline</h1>
+          <h1>UCM Timeline</h1>
           <p>
             Project by{' '}
             <a
