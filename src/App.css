@@ -713,3 +713,62 @@ body,
   color: rgba(182, 255, 0, 0.78);
   margin-bottom: 4px;
 }
+
+/* Sticky Post-Transition Tags (#8XX and #8XX - #8YY) */
+.post-transition-sticky-track {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* 26px from left edge -> leaves a 16px outer left margin slightly to the left of the tag */
+.post-transition-sticky-column {
+  position: sticky;
+  left: 26px;
+  width: 140px;
+  height: 100%;
+  pointer-events: none;
+}
+
+.tracked-year-label {
+  position: absolute;
+  left: 0;
+  transform: translateY(-50%);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #b6ff00;
+  background: rgba(3, 8, 20, 0.85);
+  border: 1px solid rgba(182, 255, 0, 0.45);
+  border-radius: 4px;
+  padding: 2px 8px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tracked-year-label.is-compact {
+  font-size: 10.5px;
+  padding: 1px 6px;
+}
+
+/* Popover with dynamic arrow X (--arrow-left) so bubble never clips in margins */
+.event-popover::after {
+  content: '';
+  position: absolute;
+  left: var(--arrow-left, 50%);
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: rgba(6, 12, 26, 0.95);
+  border-right: 1px solid #b6ff00;
+  border-bottom: 1px solid #b6ff00;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.event-popover-era {
+  font-size: 0.7rem;
+  color: rgba(182, 255, 0, 0.78);
+  margin-bottom: 4px;
+}

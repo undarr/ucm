@@ -23,32 +23,44 @@ export const TIMELINE_TICKS = [
   { year: 2027, label: '2027' },
 ];
 
-/**
- * Piecewise normalized ratio [0..1] for post-40AD years so dense arcs
- * (2018–2024 and 2025–2027.1) have generous horizontal breathing room.
- */
-export function postYearToRatio(year) {
-  const anchors = [
-    { year: 40, ratio: 0.0 },
-    { year: 1935, ratio: 0.2 },
-    { year: 2018, ratio: 0.38 },
-    { year: 2024.5, ratio: 0.68 },
-    { year: 2027.2, ratio: 1.0 },
-  ];
+const POST_ANCHORS = [
+  { year: 40, ratio: 0.0 },
+  { year: 1935, ratio: 0.2 },
+  { year: 2018, ratio: 0.38 },
+  { year: 2024.5, ratio: 0.68 },
+  { year: 2027.2, ratio: 1.0 },
+];
 
-  if (year <= anchors[0].year) return 0;
-  const last = anchors[anchors.length - 1];
+export function postYearToRatio(year) {
+  if (year <= POST_ANCHORS[0].year) return 0;
+  const last = POST_ANCHORS[POST_ANCHORS.length - 1];
   if (year >= last.year) return 1;
 
-  for (let i = 0; i < anchors.length - 1; i += 1) {
-    const a = anchors[i];
-    const b = anchors[i + 1];
+  for (let i = 0; i < POST_ANCHORS.length - 1; i += 1) {
+    const a = POST_ANCHORS[i];
+    const b = POST_ANCHORS[i + 1];
     if (year >= a.year && year <= b.year) {
       const t = (year - a.year) / (b.year - a.year);
       return a.ratio + t * (b.ratio - a.ratio);
     }
   }
   return 1;
+}
+
+export function ratioToPostYear(ratio) {
+  if (ratio <= 0) return POST_ANCHORS[0].year;
+  const last = POST_ANCHORS[POST_ANCHORS.length - 1];
+  if (ratio >= 1) return last.year;
+
+  for (let i = 0; i < POST_ANCHORS.length - 1; i += 1) {
+    const a = POST_ANCHORS[i];
+    const b = POST_ANCHORS[i + 1];
+    if (ratio >= a.ratio && ratio <= b.ratio) {
+      const t = (ratio - a.ratio) / (b.ratio - a.ratio);
+      return a.year + t * (b.year - a.year);
+    }
+  }
+  return last.year;
 }
 
 export const TIMELINE_EVENTS = [
