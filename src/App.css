@@ -740,35 +740,106 @@ body,
   font-weight: 700;
   letter-spacing: 0.04em;
   color: #b6ff00;
-  background: rgba(3, 8, 20, 0.85);
-  border: 1px solid rgba(182, 255, 0, 0.45);
-  border-radius: 4px;
-  padding: 2px 8px;
+  background: transparent;
+  border: none;
+  border-left: 2px solid #b6ff00;
+  padding: 0 0 0 6px;
   white-space: nowrap;
   pointer-events: none;
 }
 
 .tracked-year-label.is-compact {
   font-size: 10.5px;
-  padding: 1px 6px;
+  padding-left: 5px;
 }
 
-/* Popover with dynamic arrow X (--arrow-left) so bubble never clips in margins */
-.event-popover::after {
-  content: '';
+/* Era component row (below starting time, sticks to the left, left border only) */
+.era-layer {
   position: absolute;
-  left: var(--arrow-left, 50%);
-  bottom: -7px;
-  width: 12px;
-  height: 12px;
-  background: rgba(6, 12, 26, 0.95);
-  border-right: 1px solid #b6ff00;
-  border-bottom: 1px solid #b6ff00;
-  transform: translateX(-50%) rotate(45deg);
+  left: 0;
+  width: 100%;
+  height: 22px;
+  pointer-events: none;
 }
 
-.event-popover-era {
-  font-size: 0.7rem;
-  color: rgba(182, 255, 0, 0.78);
-  margin-bottom: 4px;
+.era-card {
+  position: absolute;
+  top: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  color: #b6ff00;
+  background: transparent;
+  border: none;
+  border-left: 2px solid #b6ff00;
+  padding: 0 0 0 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.era-card.is-compact {
+  font-size: 0.68rem;
+  padding-left: 5px;
+}
+
+.tick-time-label {
+  position: absolute;
+  transform: translateY(-50%);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #b6ff00;
+  background: transparent;
+  border: none;
+  border-left: 2px solid #b6ff00;
+  padding: 0 0 0 6px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tick-time-label.is-compact {
+  font-size: 10.5px;
+  padding-left: 5px;
+}
+
+/* Group & individual hover/selection lighting */
+.timeline-dot:hover,
+.timeline-dot.is-hovered,
+.timeline-dot.is-selected {
+  transform: translate(-50%, -50%) scale(1.4);
+  background-color: #ffffff;
+  box-shadow: 0 0 16px #b6ff00, 0 0 28px rgba(182, 255, 0, 0.8);
+  z-index: 10;
+}
+
+/* Right-extended group popover (pointing left to the topmost event circle) */
+.event-popover.is-right,
+.event-popover.is-left {
+  transform: none;
+}
+
+.event-popover.is-right::after {
+  left: -7px;
+  bottom: auto;
+  top: var(--arrow-top, 22px);
+  border-right: none;
+  border-top: none;
+  border-left: 1px solid #b6ff00;
+  border-bottom: 1px solid #b6ff00;
+  transform: translateY(-50%) rotate(45deg);
+}
+
+/* Fallback if topmost group dot is near the right margin */
+.event-popover.is-left::after {
+  left: auto;
+  right: -7px;
+  bottom: auto;
+  top: var(--arrow-top, 22px);
+  border-left: none;
+  border-bottom: none;
+  border-right: 1px solid #b6ff00;
+  border-top: 1px solid #b6ff00;
+  transform: translateY(-50%) rotate(45deg);
 }
