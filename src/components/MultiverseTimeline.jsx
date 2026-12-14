@@ -4,12 +4,14 @@ import {
   ratioToPostYear,
   SPLIT_YEAR,
   START_YEAR,
+  TIMELINE_ARROWS,
   TIMELINE_EVENTS,
   TIMELINE_TICKS,
   UNIVERSES,
   UNIVERSE_BOTTOM,
   UNIVERSE_TOP,
 } from '../data/multiverseData';
+import Arrow from './Arrow';
 import Era from './Era';
 
 const ZOOM_LEVELS = [1, 2, 4];
@@ -357,6 +359,13 @@ export default function MultiverseTimeline() {
     return Math.min(leftOpacity, rightOpacity);
   };
 
+  // Lookup map for all events (used by Arrow to reach both active & disabled endpoints)
+  const eventsById = useMemo(() => {
+    const map = new Map();
+    TIMELINE_EVENTS.forEach((evt) => map.set(evt.id, evt));
+    return map;
+  }, []);
+
   // Active events only
   const visibleEvents = useMemo(
     () =>
@@ -379,7 +388,7 @@ export default function MultiverseTimeline() {
     if (!selectedGroupId) return [selectedEvent];
     return visibleEvents
       .filter((evt) => evt.groupId === selectedGroupId)
-      .sort((a, b) => (b.universe ?? 0) - (a.universe ?? 0)); // topmost first
+      .sort((a, b) => (b.universe ?? 0) - (a.universe ?? 0));
   }, [selectedEvent, selectedGroupId, visibleEvents]);
 
   const isGroupPopup = activeGroupEvents.length > 1;
@@ -557,6 +566,26 @@ export default function MultiverseTimeline() {
     return spreadYByUniverse.get(evt.universe) ?? layout.getUniverseY(evt.universe);
   };
 
+  // Active events resolve to spreadY; disabled events resolve to their dotted gap line Y
+  const getArrowY = (evt) => {
+    if (evt.universe === null) return layout.originY;
+    if (activeUniverses.has(evt.universe)) {
+      return spreadYByUniverse.get(evt.universe);
+    }
+    return gapYByDisabledUniverse.get(evt.universe);
+  };
+
+  const getArrowOpacity = (x1, x2, ctrlX, fromEvt, toEvt) => {
+    const op1 = getItemOpacity(x1, fromEvt.year > SPLIT_YEAR, 8);
+    const op2 = getItemOpacity(x2, toEvt.year > SPLIT_YEAR, 8);
+    const opArc = getItemOpacity(
+      (Math.min(x1, x2) + ctrlX) / 2,
+      fromEvt.year > SPLIT_YEAR || toEvt.year > SPLIT_YEAR,
+      8
+    );
+    return Math.min(op1, op2, opArc);
+  };
+
   const {
     canvasWidth,
     canvasHeight,
@@ -577,17 +606,12 @@ export default function MultiverseTimeline() {
   const isOnlyOneDraft = draftUniverses.size === 1;
   const selectedInModalCount = modalUniverses.filter((u) => draftUniverses.has(u)).length;
 
-  // Popup geometry:
-  // - Single event: above or below dot, clamped out of margins with dynamic --arrow-left
-  // - Group event (>1 active): extended on the right from the topmost active circle
-  //   (or flipped left only if right margin wouldn't fit), clamped inside margins
   let popupProps = null;
   if (selectedEvent) {
     const safeLeft = isStickyPinned ? stickyClearViewportX : LEFT_MARGIN;
     const safeRight = viewportSize.width - RIGHT_MARGIN;
 
     if (isGroupPopup) {
-      // Pick topmost active event circle (smallest Y)
       const sortedByY = [...activeGroupEvents].sort(
         (a, b) => getEventY(a) - getEventY(b)
       );
@@ -747,6 +771,22 @@ export default function MultiverseTimeline() {
           className="timeline-canvas"
           style={{ width: `${canvasWidth}px`, height: `${canvasHeight}px` }}
         >
+          {/* Arrow Layer: behind all timeline lines, tags, eras, dots, and popups */}
+          <Arrow
+            arrows={TIMELINE_ARROWS}
+            eventsById={eventsById}
+            activeUniverses={activeUniverses}
+            getEventX={getEventX}
+            getArrowY={getArrowY}
+            getArrowOpacity={getArrowOpacity}
+            hoveredGroupId={hoveredGroupId}
+            selectedGroupId={selectedGroupId}
+            canvasWidth={canvasWidth}
+            canvasHeight={canvasHeight}
+            isCompactX={isCompactX}
+            isCompactY={isCompactY}
+          />
+
           {/* SVG Layer: Timeline lines, fracture curves, transition X, and dotted gaps */}
           <svg
             className="timeline-svg"

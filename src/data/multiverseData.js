@@ -13,9 +13,7 @@ export const UNIVERSES = Array.from(
 
 export const TIMELINE_TICKS = [
   { year: -6942, label: '6942 BC' },
-  { year: 40, label: '40 AD (Fracture)' },
-  { year: 193, label: '193 AD' },
-  { year: 1800, label: '1800' },
+  { year: 40, label: '40 AD' },
   { year: 2000, label: '2000' },
   { year: 2018, label: '2018' },
   { year: 2022, label: '2022' },
@@ -25,7 +23,8 @@ export const TIMELINE_TICKS = [
 
 const POST_ANCHORS = [
   { year: 40, ratio: 0.0 },
-  { year: 1935, ratio: 0.2 },
+  { year: 1850, ratio: 0.2 },
+  { year: 2000, ratio: 0.3 },
   { year: 2018, ratio: 0.38 },
   { year: 2024.5, ratio: 0.68 },
   { year: 2027.2, ratio: 1.0 },
@@ -1097,5 +1096,119 @@ export const TIMELINE_EVENTS = [
     groupDescription:
       '#831、#832 與 #833 徹底撞擊並合併成單一巨大的「Battleworld（#83X）」！2027年1月各路歸位主角與滯留 #818 的 #33L (Laurie) 正式迎戰終極戰役《Battle of the Wongs》。',
     url: 'https://undarfly.netlify.app',
+  },
+];
+
+export const TIMELINE_ARROWS = [
+  // 193 AD 五帝之年大分歧 (#833 -> #829, #833 -> #818)
+  {
+    id: 'arr-193-833-829',
+    groupId: 'grp-193ad-rome',
+    fromEventId: 'era1-193ad-upper-calendar',
+    toEventId: 'era1-193ad-mid-upper-rome',
+  },
+  {
+    id: 'arr-193-829-818',
+    groupId: 'grp-193ad-rome',
+    fromEventId: 'era1-193ad-mid-upper-rome',
+    toEventId: 'era1-193ad-lower-rome',
+  },
+
+  // 2018.8.31 八月尾之戰連鎖逃亡 (#833 -> #832 -> #831 -> #821)
+  {
+    id: 'arr-2018-833-832',
+    groupId: 'grp-2018-0831',
+    fromEventId: 'era4-2018-0831-833',
+    toEventId: 'era4-2018-0831-832',
+  },
+  {
+    id: 'arr-2018-832-831',
+    groupId: 'grp-2018-0831',
+    fromEventId: 'era4-2018-0831-832',
+    toEventId: 'era4-2018-0831-831',
+  },
+  {
+    id: 'arr-2018-831-821',
+    groupId: 'grp-2018-0831',
+    fromEventId: 'era4-2018-0831-831',
+    toEventId: 'era4-2018-0831-21fk',
+  },
+
+  // 2021.12.9 維港紫色大爆炸 (#828 -> #818)
+  {
+    id: 'arr-2021-828-818',
+    groupId: 'grp-2021-1209-sea',
+    fromEventId: 'era4-2021-1209-explosion-828',
+    toEventId: 'era4-2021-1209-explosion-818',
+  },
+
+  // 2023.5.2 InnoWing 實驗室意外 (#818 -> #817)
+  {
+    id: 'arr-2023-818-817',
+    groupId: 'grp-2023-05-innowing',
+    fromEventId: 'era5-2023-05-innowing',
+    toEventId: 'era5-2023-05-undar-817',
+  },
+
+  // 2025.8 HypAlexia 七人初選案（眾人赴 #833 參選受審）
+  {
+    id: 'arr-2025-829-833',
+    groupId: 'grp-2025-hypalexia',
+    fromEventId: 'era6-2025-08-trial-829',
+    toEventId: 'era6-2025-08-trial-833',
+  },
+  {
+    id: 'arr-2025-828-833',
+    groupId: 'grp-2025-hypalexia',
+    fromEventId: 'era6-2025-08-trial-828',
+    toEventId: 'era6-2025-08-trial-833',
+  },
+  {
+    id: 'arr-2025-821-833',
+    groupId: 'grp-2025-hypalexia',
+    fromEventId: 'era6-2025-08-trial-821',
+    toEventId: 'era6-2025-08-trial-833',
+  },
+  {
+    id: 'arr-2025-818-833',
+    groupId: 'grp-2025-hypalexia',
+    fromEventId: 'era6-2025-08-trial-818',
+    toEventId: 'era6-2025-08-trial-833',
+  },
+
+  // 2026.9 #33L & #33Ls 逃亡 (#833 -> #818)
+  {
+    id: 'arr-2026-09-833-818',
+    groupId: 'grp-2026-09-escape',
+    fromEventId: 'era7-2026-09-escape-833',
+    toEventId: 'era7-2026-09-escape-818',
+  },
+
+  // 2026.12.9 Anchor Being 緊急大撤離 (#818 -> #828, #817 -> #818)
+  {
+    id: 'arr-2026-1209-818-828',
+    groupId: 'grp-2026-1209-anchor',
+    fromEventId: 'era7-2026-1209-evac-818',
+    toEventId: 'era7-2026-1209-evac-828',
+  },
+  {
+    id: 'arr-2026-1209-817-818',
+    groupId: 'grp-2026-1209-anchor',
+    fromEventId: 'era7-2026-1209-evac-817',
+    toEventId: 'era7-2026-1209-evac-818',
+  },
+
+  // 2027.1 Battleworld 撞擊合併 (#833 -> #831, #832 -> #831)
+  {
+    id: 'arr-2027-833-831',
+    groupId: 'grp-2027-battleworld',
+    fromEventId: 'era7-2027-01-bw-833',
+    toEventId: 'era7-2027-01-bw-831',
+  },
+  {
+    id: 'arr-2027-832-831',
+    groupId: 'grp-2027-battleworld',
+    fromEventId: 'era7-2027-01-bw-832',
+    toEventId: 'era7-2027-01-bw-831',
   },
 ];
