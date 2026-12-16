@@ -857,3 +857,7 @@ body,
   display: block;
   z-index: 2;
 }
+
+.multiverse-shell.is-animating * {
+  pointer-events: none !important;
+}

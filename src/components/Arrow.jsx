@@ -43,17 +43,21 @@ export default function Arrow({
         const y2 = getArrowY(toEvt);
         if (y1 == null || y2 == null) return null;
 
+        const direction = arrow.direction === 'right' ? 'right' : 'left';
         const dy = Math.abs(y2 - y1);
-        const minX = Math.min(x1, x2);
         const arcScale = isCompactX ? 0.65 : 1;
         const arcOffset = Math.max(20, Math.min(68, dy * 0.26)) * arcScale;
-        const ctrlX = minX - arcOffset;
+
+        const ctrlX =
+          direction === 'right'
+            ? Math.max(x1, x2) + arcOffset
+            : Math.min(x1, x2) - arcOffset;
 
         // Cubic Bezier control points
         const cx1 = ctrlX;
-        const cy1 = dy < 4 ? y1 - 24 : y1;
+        const cy1 = dy < 4 ? (direction === 'right' ? y1 + 24 : y1 - 24) : y1;
         const cx2 = ctrlX;
-        const cy2 = dy < 4 ? y2 - 24 : y2;
+        const cy2 = dy < 4 ? (direction === 'right' ? y2 + 24 : y2 - 24) : y2;
 
         const pathData = `M ${x1} ${y1} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${x2} ${y2}`;
 
@@ -64,7 +68,7 @@ export default function Arrow({
         const tanY = 0.75 * (y2 - y1 + cy2 - cy1);
         const angleDeg = (Math.atan2(tanY, tanX) * 180) / Math.PI;
 
-        const opacity = getArrowOpacity(x1, x2, ctrlX, fromEvt, toEvt);
+        const opacity = getArrowOpacity(x1, x2, midX, fromEvt, toEvt);
         if (opacity <= 0.01) return null;
 
         const isLit =
@@ -89,9 +93,9 @@ export default function Arrow({
               strokeLinecap="round"
             />
             <polygon
-            points={isLit ? '4.6,0 -4.6,-7.2 -4.6,7.2' : '4,0 -4,-6 -4,6'}
-            fill={isLit ? '#b6ff00' : 'rgba(182, 255, 0, 0.45)'}
-            transform={`translate(${midX}, ${midY}) rotate(${angleDeg})`}
+              points={isLit ? '4.6,0 -4.6,-7.2 -4.6,7.2' : '4,0 -4,-6 -4,6'}
+              fill={isLit ? '#b6ff00' : 'rgba(182, 255, 0, 0.45)'}
+              transform={`translate(${midX}, ${midY}) rotate(${angleDeg})`}
             />
           </g>
         );

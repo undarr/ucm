@@ -13,7 +13,9 @@ export const UNIVERSES = Array.from(
 
 export const TIMELINE_TICKS = [
   { year: -6942, label: '6942 BC' },
-  { year: 40, label: '40 AD' },
+  { year: 40, label: '40 AD (Fracture)' },
+  { year: 193, label: '193 AD' },
+  { year: 1800, label: '1800' },
   { year: 2000, label: '2000' },
   { year: 2018, label: '2018' },
   { year: 2022, label: '2022' },
@@ -23,8 +25,7 @@ export const TIMELINE_TICKS = [
 
 const POST_ANCHORS = [
   { year: 40, ratio: 0.0 },
-  { year: 1850, ratio: 0.2 },
-  { year: 2000, ratio: 0.3 },
+  { year: 1935, ratio: 0.2 },
   { year: 2018, ratio: 0.38 },
   { year: 2024.5, ratio: 0.68 },
   { year: 2027.2, ratio: 1.0 },
@@ -62,10 +63,498 @@ export function ratioToPostYear(ratio) {
   return last.year;
 }
 
-export const TIMELINE_EVENTS = [
-  // =========================================================================
-  // 第一紀元：創世、維度爆發與羅馬分歧（6942BC — 193AD）
-  // =========================================================================
+// ===========================================================================
+// Classes: ZoomTime & GroupEvent (group_events)
+// ===========================================================================
+export class ZoomTime {
+  constructor(zoomfrom, zoomto, zoomfromlabel = '', zoomtolabel = '', id = null) {
+    this.id = id ?? `zt-${zoomfrom}-${zoomto}`;
+    this.zoomfrom = zoomfrom;
+    this.zoomto = zoomto;
+    this.zoomfromlabel = zoomfromlabel;
+    this.zoomtolabel = zoomtolabel;
+  }
+}
+
+export class GroupEvent {
+  constructor({
+    id,
+    title = '',
+    description = '',
+    dateLabel = '',
+    era = '',
+    url = 'https://undarfly.netlify.app',
+    events = [],
+    arrows = [],
+    zoom = null,
+  }) {
+    this.id = id;
+    this.title = title;
+    this.description = description;
+    this.dateLabel = dateLabel;
+    this.era = era;
+    this.url = url;
+    this.zoom = zoom;
+
+    this.events = events.map((evt) => ({
+      ...evt,
+      groupId: id,
+      groupTitle: evt.groupTitle ?? title,
+      groupDescription: evt.groupDescription ?? description,
+      dateLabel: evt.dateLabel ?? dateLabel,
+      era: evt.era ?? era,
+      url: evt.url ?? url,
+      zoomtimeid: zoom ? zoom.id : evt.zoomtimeid ?? null,
+    }));
+
+    this.arrows = arrows.map((arrow) => ({
+      ...arrow,
+      groupId: id,
+    }));
+  }
+}
+
+// ===========================================================================
+// 1. Group Events (each owns: list of events, list of arrows, and zoom)
+// ===========================================================================
+export const GROUP_EVENTS = [
+  new GroupEvent({
+    id: 'grp-193ad-rome',
+    title: '五帝之年歷史大分歧',
+    description:
+      '193 AD 劉馮以劉酒助奈哲爾爭奪羅馬帝位：上線（#82X–#833）成功統一羅馬並大幅推進科技（#831–#833 更改用 +7000 曆法）；下線（#814–#82X）能量不足戰敗滅族，走向真實世界史。',
+    dateLabel: '193 AD',
+    era: '第一紀元：創世、維度爆發與羅馬分歧',
+    zoom: null,
+    events: [
+      {
+        id: 'era1-193ad-upper-calendar',
+        year: 193,
+        universe: 833,
+        title: '五帝之年歷史大分歧（#831–#833 +7000 曆法）',
+        description:
+          '劉酒發威助奈哲爾統一羅馬並獲讓皇位給劉氏家族；#831–#833 廢除儒略曆並將 0年BC 推前 7000 年（+7000 曆法）。',
+      },
+      {
+        id: 'era1-193ad-mid-upper-rome',
+        year: 193,
+        universe: 829,
+        title: '五帝之年皇位承繼（#82X–#830）',
+        description:
+          '劉酒助奈哲爾統一羅馬並讓位給劉氏；#82X–#830 劉馮戰死後由兒子接位，曆法維持不變。',
+      },
+      {
+        id: 'era1-193ad-lower-rome',
+        year: 193,
+        universe: 818,
+        title: '五帝之年歷史大分歧（下線 #814–#82X）',
+        description:
+          '劉馮用劉酒助奈哲爾，但因低層宇宙能量不足敗給塞維魯，劉氏全族被滅 → 走向真實世界史。',
+      },
+    ],
+    arrows: [
+      {
+        id: 'arr-193-833-829',
+        fromEventId: 'era1-193ad-upper-calendar',
+        toEventId: 'era1-193ad-mid-upper-rome',
+      },
+      {
+        id: 'arr-193-829-818',
+        fromEventId: 'era1-193ad-mid-upper-rome',
+        toEventId: 'era1-193ad-lower-rome',
+      },
+    ],
+  }),
+
+  new GroupEvent({
+    id: 'grp-1842-twenty-hk',
+    title: 'WW1 與劉酒戰爭：二十個「香港」誕生',
+    description:
+      'WW1 與劉酒戰爭結束後，20 個香港分歸不同政權：#832–#833 民生皇朝、#82Y–#831 拔萃政府、#82X–#82Y 皇仁（後遇 #826 外星事件）、#814–#823 中國特政區。',
+    dateLabel: '1818–1842 (8842)',
+    era: '第二紀元：歐陽西九、劉破崙與二十個「香港」',
+    zoom: null,
+    events: [
+      {
+        id: 'era2-1842-munsang-hk',
+        year: 1842,
+        universe: 833,
+        title: '民生皇朝香港誕生（#833 高宮 / #832 彤港）',
+        description: '#832–#833 歸民生皇朝（#833 高宮 High Kome、#832 洪港/彤港）。',
+      },
+      {
+        id: 'era2-1842-diocesan-hk',
+        year: 1842,
+        universe: 831,
+        title: '拔萃政府香港誕生（#831 紅宮 / #829 浮宮 / #828 家宮）',
+        description: '#82Y–#831 歸拔萃政府（#831 紅宮、#829 浮宮、#828 家宮）。',
+      },
+      {
+        id: 'era2-1842-qc-hk',
+        year: 1842,
+        universe: 826,
+        title: '皇仁管轄區誕生（後遇 #826 外星事件）',
+        description: '#82X–#82Y 歸皇仁管轄（後遇 #826 外星事件）。',
+      },
+      {
+        id: 'era2-1842-sar-hk',
+        year: 1842,
+        dateLabel: '1818–1842',
+        universe: 818,
+        title: '中國特政區香港誕生（#814–#823）',
+        description:
+          '#814–#823 歸中國特政區（#823 鄉宮、#821 閑宮、#819 Globalistic、#818 Globalogical、#817 寒港）。',
+      },
+    ],
+    arrows: [],
+  }),
+
+  new GroupEvent({
+    id: 'grp-2018-0831',
+    title: '2018.8.31 八月尾之戰（跨宇宙連鎖追殺）',
+    description:
+      '33U 與 33S 從 #833 穿至 #832（觸發劉之流亡），再逃至 #831 紅港引發 18年831事件；最終 33U 聯同 Fanox (31U) 跳穿 10 級直墜 #821 閑宮與 33T 核武同歸於盡，Fanox 與 Sarit 重建幻宮（21FK）。',
+    dateLabel: '2018.8.31',
+    era: '第四紀元：跨宇宙大逃殺與海難交匯',
+    zoom: new ZoomTime(2018.5, 2018.75, '2018.7', '2018.10', 'zt-2018-aug'),
+    events: [
+      {
+        id: 'era4-2018-0831-833',
+        year: 2018.655,
+        universe: 833,
+        title: '八月尾之戰：33U 與 33S 逃離高宮',
+        description: '面對 B 與 33T 追殺，33U 與 33S 啟動穿梭門逃離 #833 高宮。',
+      },
+      {
+        id: 'era4-2018-0831-832',
+        year: 2018.66,
+        dateLabel: '2018.8.31 – 9月',
+        universe: 832,
+        title: '八月尾之戰與「劉之流亡」',
+        description:
+          '33U 與 33S 穿至 #832 彤港，引發 9 月 32A Aurelius Lau「劉之流亡」逃往 #831。',
+      },
+      {
+        id: 'era4-2018-0831-831',
+        year: 2018.665,
+        universe: 831,
+        title: '18年831事件（紅港追殺）',
+        description:
+          '33U 與 33S 由九龍城民生逃至旺角東拔萃大樓，追兵經太子傷殺平民；33U 聯同 Fanox (31U) 跳穿 10 級直墜 #821（遺下 33R）。',
+      },
+      {
+        id: 'era4-2018-0831-21fk',
+        year: 2018.675,
+        dateLabel: '2018.8.31 – 2019.1',
+        universe: 821,
+        title: '閑宮核爆與重建「幻宮（21FK）」',
+        description:
+          '33U 與 33T 核武同歸於盡；Fanox 與 Sarit 生還並重建成幻宮（21FK），展開 Fanox v Argus 並向下聯繫 #823 與 #818。',
+      },
+    ],
+    arrows: [
+      {
+        id: 'arr-2018-833-832',
+        fromEventId: 'era4-2018-0831-833',
+        toEventId: 'era4-2018-0831-832',
+      },
+      {
+        id: 'arr-2018-832-831',
+        fromEventId: 'era4-2018-0831-832',
+        toEventId: 'era4-2018-0831-831',
+      },
+      {
+        id: 'arr-2018-831-821',
+        fromEventId: 'era4-2018-0831-831',
+        toEventId: 'era4-2018-0831-21fk',
+      },
+    ],
+  }),
+
+  new GroupEvent({
+    id: 'grp-2021-1209-sea',
+    title: '2021.12.9 維港紫色大爆炸與海難交匯',
+    description:
+      '同一時刻於維港海域交匯：#828 Ulfred、Pyrrhus 與 Epsitha 開門墜入海底發生紫色大爆炸致 Epsitha 遇溺身亡；#818 真 Undar 表白失敗與 Zepa 搭船散心目擊紫光三影游上變兩影。',
+    dateLabel: '2021.12.9',
+    era: '第四紀元：跨宇宙大逃殺與海難交匯',
+    zoom: new ZoomTime(2021.82, 2021.98, '2021.11', '2021.12', 'zt-2021-dec'),
+    events: [
+      {
+        id: 'era4-2021-1209-explosion-828',
+        year: 2021.955,
+        universe: 828,
+        title: '維港紫色大爆炸：Epsitha 遇溺、二人被困',
+        description:
+          'Ulfred、Pyrrhus 與 Epsitha 開門直落沉船海底發生紫色大爆炸，Epsitha 遇溺身亡（手鍊沉海），Ulfred 與 Pyrrhus 被困 #818。',
+      },
+      {
+        id: 'era4-2021-1209-explosion-818',
+        year: 2021.96,
+        universe: 818,
+        title: '真 Undar 表白失敗與 Zepa 目擊紫光',
+        description:
+          '真 Undar 表白 Mandy 失敗由 Zepa 陪飲酒搭船散心，兩人目擊海底紫光爆炸及三影游上變兩影。',
+      },
+    ],
+    arrows: [
+      {
+        id: 'arr-2021-828-818',
+        fromEventId: 'era4-2021-1209-explosion-828',
+        toEventId: 'era4-2021-1209-explosion-818',
+      },
+    ],
+  }),
+
+  new GroupEvent({
+    id: 'grp-2023-05-innowing',
+    title: 'InnoWing 實驗室意外：身份互換',
+    description:
+      '2023.5.2 真 Undar 誤觸穿梭機由 #818 被傳送至 #817 寒港並從此墮落；Ulfred 順勢在 #818 全面頂替其身份及 Stack Undarflow，並與 Pyrrhus 反面。',
+    dateLabel: '2023.5.1 – 5.4',
+    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
+    zoom: null,
+    events: [
+      {
+        id: 'era5-2023-05-innowing',
+        year: 2023.36,
+        universe: 818,
+        title: 'InnoWing 實驗室意外與身份頂替',
+        description:
+          '5.2 Arthur 逼真 Undar 拍卡進實驗室，真 Undar 誤觸穿梭機傳送至 #817 寒港（兩分鐘後爆炸）；5.4 Ulfred 回來全面頂替 Undar 身份及 Stack Undarflow。',
+      },
+      {
+        id: 'era5-2023-05-undar-817',
+        year: 2023.37,
+        dateLabel: '2023.5 – 2026.12',
+        universe: 817,
+        title: '真 Undar 流落寒港墮落',
+        description:
+          '傳送至 #817 寒港的真 Undar 遺失學生證並被踢出 CSA 莊，此後於 #817 墮落「打劫縱火運白粉」三年半。',
+      },
+    ],
+    arrows: [
+      {
+        id: 'arr-2023-818-817',
+        fromEventId: 'era5-2023-05-innowing',
+        toEventId: 'era5-2023-05-undar-817',
+      },
+    ],
+  }),
+
+  new GroupEvent({
+    id: 'grp-2025-hypalexia',
+    title: '《HypAlexia 七人初選案》跨宇宙拘捕與審訊',
+    description:
+      '2025.8.6–8.15 高宮大學校政安全處跨宇宙拘捕來自 #829、#828、#821、#818 的 7 名參選人。8.15 裁定 Ulfred 罪成遣返 #818 並沒收 Stack Undarflow 發言權；Tenison 與 Christine 則續囚 #833 監獄。',
+    dateLabel: '2025.8.6 – 8.15',
+    era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
+    zoom: new ZoomTime(2025.34, 2025.68, '2025.5', '2025.9', 'zt-2025-hyp'),
+    events: [
+      {
+        id: 'era6-2025-08-trial-833',
+        year: 2025.61,
+        universe: 833,
+        title: '《HypAlexia 七人初選案》主審庭（高宮）',
+        description: '高宮校政安全處於 8.6 拘捕 7 人，主席 Alexia Shiu 於 8.15 宣判。',
+      },
+      {
+        id: 'era6-2025-08-trial-829',
+        year: 2025.615,
+        universe: 829,
+        title: 'Tenison、Christine、Manison 被囚 #833',
+        description:
+          '來自 #829 的三名成員落網，Tenison 與 Christine 續囚 #833 監獄結識 L 與 D。',
+      },
+      {
+        id: 'era6-2025-08-trial-828',
+        year: 2025.618,
+        universe: 828,
+        title: 'Ulfred（#828 Anchor Being）被判罪成',
+        description: 'Ulfred 被判意圖洩露宇宙機密等罪成，留下跨宇宙犯罪紀錄。',
+      },
+      {
+        id: 'era6-2025-08-trial-821',
+        year: 2025.62,
+        universe: 821,
+        title: 'John（#821）涉案受審',
+        description: '代表 #821 參選的 John 亦同列 HypAlexia 七人案被告。',
+      },
+      {
+        id: 'era6-2025-08-trial-818',
+        year: 2025.622,
+        universe: 818,
+        title: 'Starlin、Eric 被捕及 Ulfred 被遣返 #818',
+        description:
+          '高宮上門拘捕 #818 的 Starlin 與 Eric，Ulfred 遭沒收 Stack Undarflow 發言權遣返。',
+      },
+    ],
+    arrows: [
+      {
+        id: 'arr-2025-829-833',
+        fromEventId: 'era6-2025-08-trial-829',
+        toEventId: 'era6-2025-08-trial-833',
+      },
+      {
+        id: 'arr-2025-828-833',
+        fromEventId: 'era6-2025-08-trial-828',
+        toEventId: 'era6-2025-08-trial-833',
+        direction: 'right',
+      },
+      {
+        id: 'arr-2025-821-833',
+        fromEventId: 'era6-2025-08-trial-821',
+        toEventId: 'era6-2025-08-trial-833',
+      },
+      {
+        id: 'arr-2025-818-833',
+        fromEventId: 'era6-2025-08-trial-818',
+        toEventId: 'era6-2025-08-trial-833',
+        direction: 'right',
+      },
+    ],
+  }),
+
+  new GroupEvent({
+    id: 'grp-2026-09-escape',
+    title: '2026.9 政治犯跨宇宙逃亡（#833 → #818）',
+    description:
+      '2026.9 政治犯 #33L (Laurie) 與 #33Ls (Lois) 從 #833 高宮成功逃亡，意外穿梭至 #818 並成功找到 Ulfred！',
+    dateLabel: '2026.9',
+    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
+    zoom: new ZoomTime(2026.66, 2027.14, '2026.9', '2027.2', 'zt-2026-end'),
+    events: [
+      {
+        id: 'era7-2026-09-escape-833',
+        year: 2026.69,
+        universe: 833,
+        title: '33R 回宮；#33L 與 #33Ls 逃出高宮',
+        description:
+          '#831 的 33R 意外傳回 #833 重遇 W 總裁；同時政治犯 #33L (Laurie) 與 #33Ls (Lois) 從 #833 獄中逃亡並跨宇宙穿梭。',
+      },
+      {
+        id: 'era7-2026-09-escape-818',
+        year: 2026.71,
+        universe: 818,
+        title: '#33L 與 #33Ls 抵達 #818 找到 Ulfred',
+        description:
+          '從 #833 逃亡的 #33L (Laurie) 與 #33Ls (Lois) 意外落入 #818，並成功會合 Ulfred。',
+      },
+    ],
+    arrows: [
+      {
+        id: 'arr-2026-09-833-818',
+        fromEventId: 'era7-2026-09-escape-833',
+        toEventId: 'era7-2026-09-escape-818',
+      },
+    ],
+  }),
+
+  new GroupEvent({
+    id: 'grp-2026-1209-anchor',
+    title: '2026.12.9 Anchor Being 緊急大撤離',
+    description:
+      'Incursion 逼近下，各宇宙科學家於 12.9 緊急定位並撤離各自 Anchor Being：Ulfred 於大美督海中瞬間傳回 #828 治癒劇毒；Christine 從 #833 接回 #829；流落 #817 的黑化原身 Undar 亦被接回 #818。',
+    dateLabel: '2026.12.9 (海難五周年)',
+    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
+    zoom: new ZoomTime(2026.66, 2027.14, '2026.9', '2027.2', 'zt-2026-end'),
+    events: [
+      {
+        id: 'era7-2026-1209-evac-829',
+        year: 2026.955,
+        universe: 829,
+        title: 'Christine（#829 Anchor Being）獲救返鄉',
+        description: '#829 科學家啟動救援，將 Christine 從 #833 獄中接回 #829。',
+      },
+      {
+        id: 'era7-2026-1209-evac-828',
+        year: 2026.96,
+        universe: 828,
+        title: 'Ulfred（#828 Anchor Being）海中傳送獲救',
+        description: '於大美督投海一刻被 #828 科學家緊急傳送回 #828 並治癒劇毒。',
+      },
+      {
+        id: 'era7-2026-1209-evac-818',
+        year: 2026.963,
+        universe: 818,
+        title: '原身 Undar（#818 Anchor Being）歸位',
+        description: '黑化原身 Undar 從 #817 被接回 #818，直面 Pyrrhus 與舊友。',
+      },
+      {
+        id: 'era7-2026-1209-evac-817',
+        year: 2026.966,
+        universe: 817,
+        title: '原身 Undar 撤離 #817 寒港',
+        description: '結束在 #817 寒港長達三年半的犯罪流亡並傳回 #818。',
+      },
+    ],
+    arrows: [
+      {
+        id: 'arr-2026-1209-818-828',
+        fromEventId: 'era7-2026-1209-evac-818',
+        toEventId: 'era7-2026-1209-evac-828',
+        direction: 'right',
+      },
+      {
+        id: 'arr-2026-1209-817-818',
+        fromEventId: 'era7-2026-1209-evac-817',
+        toEventId: 'era7-2026-1209-evac-818',
+      },
+    ],
+  }),
+
+  new GroupEvent({
+    id: 'grp-2027-battleworld',
+    title: '#83X Battleworld 誕生與《Battle of the Wongs》序幕',
+    description:
+      '#831、#832 與 #833 徹底撞擊並合併成單一巨大的「Battleworld（#83X）」！2027年1月各路歸位主角與滯留 #818 的 #33L (Laurie) 正式迎戰終極戰役《Battle of the Wongs》。',
+    dateLabel: '2026.12 — 2027.1',
+    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
+    zoom: new ZoomTime(2026.66, 2027.14, '2026.9', '2027.2', 'zt-2026-end'),
+    events: [
+      {
+        id: 'era7-2027-01-bw-833',
+        year: 2027.06,
+        universe: 833,
+        title: '#833 併入 #83X Battleworld',
+        description: '高宮宇宙撞擊合併成為 #83X Battleworld 一部分。',
+      },
+      {
+        id: 'era7-2027-01-bw-832',
+        year: 2027.07,
+        universe: 832,
+        title: '#832 併入 #83X Battleworld',
+        description: '彤港宇宙與 #833、#831 融合為 #83X Battleworld。',
+      },
+      {
+        id: 'era7-2027-01-bw-831',
+        year: 2027.08,
+        universe: 831,
+        title: '#831 併入 #83X Battleworld',
+        description: '黃港（WK1）徹底撞擊合併進 #83X Battleworld。',
+      },
+    ],
+    arrows: [
+      {
+        id: 'arr-2027-833-831',
+        fromEventId: 'era7-2027-01-bw-833',
+        toEventId: 'era7-2027-01-bw-831',
+      },
+      {
+        id: 'arr-2027-832-831',
+        fromEventId: 'era7-2027-01-bw-832',
+        toEventId: 'era7-2027-01-bw-831',
+        direction: 'right',
+      },
+    ],
+  }),
+];
+
+// ===========================================================================
+// 2. Standalone Events (not part of a multi-universe group)
+// ===========================================================================
+export const SINGLE_EVENTS = [
+  // 第一紀元
   {
     id: 'era1-6942bc-lau-blood',
     year: -6942,
@@ -87,55 +576,8 @@ export const TIMELINE_EVENTS = [
       '劉傳釋放「廣東的崔西」，崔西打開第七維度，瞬間爆發出 20 個宇宙（#814 至 #833）。鐵則確立：宇宙編號越大，基礎能量（劉酒能量）越高，科技越發達。',
     url: 'https://undarfly.netlify.app',
   },
-  {
-    id: 'era1-193ad-upper-calendar',
-    groupId: 'grp-193ad-rome',
-    year: 193,
-    dateLabel: '193 AD',
-    era: '第一紀元：創世、維度爆發與羅馬分歧',
-    universe: 833,
-    title: '五帝之年歷史大分歧（#831–#833 +7000 曆法）',
-    description:
-      '劉酒發威助奈哲爾統一羅馬並獲讓皇位給劉氏家族；#831–#833 廢除儒略曆並將 0年BC 推前 7000 年（+7000 曆法）。',
-    groupTitle: '五帝之年歷史大分歧',
-    groupDescription:
-      '193 AD 劉馮以劉酒助奈哲爾爭奪羅馬帝位：上線（#82X–#833）成功統一羅馬並大幅推進科技（#831–#833 更改用 +7000 曆法）；下線（#814–#82X）能量不足戰敗滅族，走向真實世界史。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era1-193ad-mid-upper-rome',
-    groupId: 'grp-193ad-rome',
-    year: 193,
-    dateLabel: '193 AD',
-    era: '第一紀元：創世、維度爆發與羅馬分歧',
-    universe: 829,
-    title: '五帝之年皇位承繼（#82X–#830）',
-    description:
-      '劉酒助奈哲爾統一羅馬並讓位給劉氏；#82X–#830 劉馮戰死後由兒子接位，曆法維持不變。',
-    groupTitle: '五帝之年歷史大分歧',
-    groupDescription:
-      '193 AD 劉馮以劉酒助奈哲爾爭奪羅馬帝位：上線（#82X–#833）成功統一羅馬並大幅推進科技（#831–#833 更改用 +7000 曆法）；下線（#814–#82X）能量不足戰敗滅族，走向真實世界史。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era1-193ad-lower-rome',
-    groupId: 'grp-193ad-rome',
-    year: 193,
-    dateLabel: '193 AD',
-    era: '第一紀元：創世、維度爆發與羅馬分歧',
-    universe: 818,
-    title: '五帝之年歷史大分歧（下線 #814–#82X）',
-    description:
-      '劉馮用劉酒助奈哲爾，但因低層宇宙能量不足敗給塞維魯，劉氏全族被滅 → 走向真實世界史。',
-    groupTitle: '五帝之年歷史大分歧',
-    groupDescription:
-      '193 AD 劉馮以劉酒助奈哲爾爭奪羅馬帝位：上線（#82X–#833）成功統一羅馬並大幅推進科技（#831–#833 更改用 +7000 曆法）；下線（#814–#82X）能量不足戰敗滅族，走向真實世界史。',
-    url: 'https://undarfly.netlify.app',
-  },
 
-  // =========================================================================
-  // 第二紀元：歐陽西九、劉破崙與二十個「香港」（~1500s — 1848）
-  // =========================================================================
+  // 第二紀元
   {
     id: 'era2-1789-worksheet-rev',
     year: 1789,
@@ -169,67 +611,8 @@ export const TIMELINE_EVENTS = [
       '#82X–#831 劉破崙 8813 戰敗、8814 放逐九龍真光（同年東歐車禍引至 WW1）、8815 西九龍戰役敗於男拔與皇仁並放逐聖保羅秘密研究劉酒能量，8821 離世。',
     url: 'https://undarfly.netlify.app',
   },
-  {
-    id: 'era2-1842-munsang-hk',
-    groupId: 'grp-1842-twenty-hk',
-    year: 1842,
-    dateLabel: '1818–1842 (8842)',
-    era: '第二紀元：歐陽西九、劉破崙與二十個「香港」',
-    universe: 833,
-    title: '民生皇朝香港誕生（#833 高宮 / #832 彤港）',
-    description: '#832–#833 歸民生皇朝（#833 高宮 High Kome、#832 洪港/彤港）。',
-    groupTitle: 'WW1 與劉酒戰爭：二十個「香港」誕生',
-    groupDescription:
-      'WW1 與劉酒戰爭結束後，20 個香港分歸不同政權：#832–#833 民生皇朝、#82Y–#831 拔萃政府、#82X–#82Y 皇仁（後遇 #826 外星事件）、#814–#823 中國特政區。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era2-1842-diocesan-hk',
-    groupId: 'grp-1842-twenty-hk',
-    year: 1842,
-    dateLabel: '1818–1842 (8842)',
-    era: '第二紀元：歐陽西九、劉破崙與二十個「香港」',
-    universe: 831,
-    title: '拔萃政府香港誕生（#831 紅宮 / #829 浮宮 / #828 家宮）',
-    description: '#82Y–#831 歸拔萃政府（#831 紅宮、#829 浮宮、#828 家宮）。',
-    groupTitle: 'WW1 與劉酒戰爭：二十個「香港」誕生',
-    groupDescription:
-      'WW1 與劉酒戰爭結束後，20 個香港分歸不同政權：#832–#833 民生皇朝、#82Y–#831 拔萃政府、#82X–#82Y 皇仁（後遇 #826 外星事件）、#814–#823 中國特政區。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era2-1842-qc-hk',
-    groupId: 'grp-1842-twenty-hk',
-    year: 1842,
-    dateLabel: '1818–1842 (8842)',
-    era: '第二紀元：歐陽西九、劉破崙與二十個「香港」',
-    universe: 826,
-    title: '皇仁管轄區誕生（後遇 #826 外星事件）',
-    description: '#82X–#82Y 歸皇仁管轄（後遇 #826 外星事件）。',
-    groupTitle: 'WW1 與劉酒戰爭：二十個「香港」誕生',
-    groupDescription:
-      'WW1 與劉酒戰爭結束後，20 個香港分歸不同政權：#832–#833 民生皇朝、#82Y–#831 拔萃政府、#82X–#82Y 皇仁（後遇 #826 外星事件）、#814–#823 中國特政區。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era2-1842-sar-hk',
-    groupId: 'grp-1842-twenty-hk',
-    year: 1842,
-    dateLabel: '1818–1842',
-    era: '第二紀元：歐陽西九、劉破崙與二十個「香港」',
-    universe: 818,
-    title: '中國特政區香港誕生（#814–#823）',
-    description:
-      '#814–#823 歸中國特政區（#823 鄉宮、#821 閑宮、#819 Globalistic、#818 Globalogical、#817 寒港）。',
-    groupTitle: 'WW1 與劉酒戰爭：二十個「香港」誕生',
-    groupDescription:
-      'WW1 與劉酒戰爭結束後，20 個香港分歸不同政權：#832–#833 民生皇朝、#82Y–#831 拔萃政府、#82X–#82Y 皇仁（後遇 #826 外星事件）、#814–#823 中國特政區。',
-    url: 'https://undarfly.netlify.app',
-  },
 
-  // =========================================================================
-  // 第三紀元：現代黎明與核心角色誕生（1935 — 2017）
-  // =========================================================================
+  // 第三紀元
   {
     id: 'era3-1935-banks',
     year: 1935,
@@ -339,77 +722,17 @@ export const TIMELINE_EVENTS = [
     url: 'https://undarfly.netlify.app',
   },
 
-  // =========================================================================
-  // 第四紀元：跨宇宙大逃殺與海難交匯（2018 — 2021）
-  // =========================================================================
+  // 第四紀元（非群組單體事件）
   {
     id: 'era4-2018-07-coup',
     year: 2018.55,
     dateLabel: '2018.7 – 8.30',
     era: '第四紀元：跨宇宙大逃殺與海難交匯',
     universe: 833,
+    zoomtimeid: 'zt-2018-aug',
     title: '推翻劉朝與 KK社內訌',
     description:
       'W 訓練軍師 Thundor (33T) 與 Roamer (33R) 聯手 KK社殺害劉 Albert 推翻劉朝，留 33U 一命；B 與 S 稱帝后，S 旋即愛上 33U，8月30日 B 命 33T 殺 33U。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era4-2018-0831-833',
-    groupId: 'grp-2018-0831',
-    year: 2018.655,
-    dateLabel: '2018.8.31',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
-    universe: 833,
-    title: '八月尾之戰：33U 與 33S 逃離高宮',
-    description: '面對 B 與 33T 追殺，33U 與 33S 啟動穿梭門逃離 #833 高宮。',
-    groupTitle: '2018.8.31 八月尾之戰（跨宇宙連鎖追殺）',
-    groupDescription:
-      '33U 與 33S 從 #833 穿至 #832（觸發劉之流亡），再逃至 #831 紅港引發 18年831事件；最終 33U 聯同 Fanox (31U) 跳穿 10 級直墜 #821 閑宮與 33T 核武同歸於盡，Fanox 與 Sarit 重建幻宮（21FK）。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era4-2018-0831-832',
-    groupId: 'grp-2018-0831',
-    year: 2018.66,
-    dateLabel: '2018.8.31 – 9月',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
-    universe: 832,
-    title: '八月尾之戰與「劉之流亡」',
-    description:
-      '33U 與 33S 穿至 #832 彤港，引發 9 月 32A Aurelius Lau「劉之流亡」逃往 #831。',
-    groupTitle: '2018.8.31 八月尾之戰（跨宇宙連鎖追殺）',
-    groupDescription:
-      '33U 與 33S 從 #833 穿至 #832（觸發劉之流亡），再逃至 #831 紅港引發 18年831事件；最終 33U 聯同 Fanox (31U) 跳穿 10 級直墜 #821 閑宮與 33T 核武同歸於盡，Fanox 與 Sarit 重建幻宮（21FK）。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era4-2018-0831-831',
-    groupId: 'grp-2018-0831',
-    year: 2018.665,
-    dateLabel: '2018.8.31',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
-    universe: 831,
-    title: '18年831事件（紅港追殺）',
-    description:
-      '33U 與 33S 由九龍城民生逃至旺角東拔萃大樓，追兵經太子傷殺平民；33U 聯同 Fanox (31U) 跳穿 10 級直墜 #821（遺下 33R）。',
-    groupTitle: '2018.8.31 八月尾之戰（跨宇宙連鎖追殺）',
-    groupDescription:
-      '33U 與 33S 從 #833 穿至 #832（觸發劉之流亡），再逃至 #831 紅港引發 18年831事件；最終 33U 聯同 Fanox (31U) 跳穿 10 級直墜 #821 閑宮與 33T 核武同歸於盡，Fanox 與 Sarit 重建幻宮（21FK）。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era4-2018-0831-21fk',
-    groupId: 'grp-2018-0831',
-    year: 2018.675,
-    dateLabel: '2018.8.31 – 2019.1',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
-    universe: 821,
-    title: '閑宮核爆與重建「幻宮（21FK）」',
-    description:
-      '33U 與 33T 核武同歸於盡；Fanox 與 Sarit 生還並重建成幻宮（21FK），展開 Fanox v Argus 並向下聯繫 #823 與 #818。',
-    groupTitle: '2018.8.31 八月尾之戰（跨宇宙連鎖追殺）',
-    groupDescription:
-      '33U 與 33S 從 #833 穿至 #832（觸發劉之流亡），再逃至 #831 紅港引發 18年831事件；最終 33U 聯同 Fanox (31U) 跳穿 10 級直墜 #821 閑宮與 33T 核武同歸於盡，Fanox 與 Sarit 重建幻宮（21FK）。',
     url: 'https://undarfly.netlify.app',
   },
   {
@@ -441,8 +764,7 @@ export const TIMELINE_EVENTS = [
     era: '第四紀元：跨宇宙大逃殺與海難交匯',
     universe: 831,
     title: '刺殺張師傅與誘騙 Daniel 入 GSK',
-    description:
-      '31R 與內奸 H 刺殺張師傅、囚 K 與 P，並誘騙 Daniel (D) 加入 GSK。',
+    description: '31R 與內奸 H 刺殺張師傅、囚 K 與 P，並誘騙 Daniel (D) 加入 GSK。',
     url: 'https://undarfly.netlify.app',
   },
   {
@@ -495,6 +817,7 @@ export const TIMELINE_EVENTS = [
     dateLabel: '2021.11',
     era: '第四紀元：跨宇宙大逃殺與海難交匯',
     universe: 818,
+    zoomtimeid: 'zt-2021-dec',
     title: '香港仔海傍紫色門目擊',
     description:
       'Ulfred 將穿梭門鎖定在來自香港仔的船隻上並來港試機，於香港仔海傍被中六的 Arthur 與 Glisson 目擊拍下紫色門照片。',
@@ -506,6 +829,7 @@ export const TIMELINE_EVENTS = [
     dateLabel: '2021.11',
     era: '第四紀元：跨宇宙大逃殺與海難交匯',
     universe: 829,
+    zoomtimeid: 'zt-2021-dec',
     title: 'APark2 AR配對力：Tenison 與 Manison 赴 #833',
     description:
       '#829 因「APark2 AR配對力」將 Tenison (T) 與 Manison (M) 傳送至 #833 高宮。',
@@ -517,6 +841,7 @@ export const TIMELINE_EVENTS = [
     dateLabel: '2021.12.7',
     era: '第四紀元：跨宇宙大逃殺與海難交匯',
     universe: 828,
+    zoomtimeid: 'zt-2021-dec',
     title: 'ENGG1330 編程能量手鍊表白',
     description: '#828 Ulfred 送出 ENGG1330 編程能量手鍊向 Epsitha 表白拍拖。',
     url: 'https://undarfly.netlify.app',
@@ -527,45 +852,14 @@ export const TIMELINE_EVENTS = [
     dateLabel: '2021.12.8 4:30pm',
     era: '第四紀元：跨宇宙大逃殺與海難交匯',
     universe: 818,
+    zoomtimeid: 'zt-2021-dec',
     title: '渡輪自駕遊沉船與 Pilot 傷腳',
     description:
       '#818 中六 Lewis 租船在灣仔碼頭對外輕撞中 Ulfred 鎖定穿梭門的船隻，觸發能量起火完全沉入海底；同日真 Pilot 踢波嚴重拗柴留院。',
     url: 'https://undarfly.netlify.app',
   },
-  {
-    id: 'era4-2021-1209-explosion-828',
-    groupId: 'grp-2021-1209-sea',
-    year: 2021.955,
-    dateLabel: '2021.12.9',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
-    universe: 828,
-    title: '維港紫色大爆炸：Epsitha 遇溺、二人被困',
-    description:
-      'Ulfred、Pyrrhus 與 Epsitha 開門直落沉船海底發生紫色大爆炸，Epsitha 遇溺身亡（手鍊沉海），Ulfred 與 Pyrrhus 被困 #818。',
-    groupTitle: '2021.12.9 維港紫色大爆炸與海難交匯',
-    groupDescription:
-      '同一時刻於維港海域交匯：#828 Ulfred、Pyrrhus 與 Epsitha 開門墜入海底發生紫色大爆炸致 Epsitha 遇溺身亡；#818 真 Undar 表白失敗與 Zepa 搭船散心目擊紫光三影游上變兩影。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era4-2021-1209-explosion-818',
-    groupId: 'grp-2021-1209-sea',
-    year: 2021.96,
-    dateLabel: '2021.12.9',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
-    universe: 818,
-    title: '真 Undar 表白失敗與 Zepa 目擊紫光',
-    description:
-      '真 Undar 表白 Mandy 失敗由 Zepa 陪飲酒搭船散心，兩人目擊海底紫光爆炸及三影游上變兩影。',
-    groupTitle: '2021.12.9 維港紫色大爆炸與海難交匯',
-    groupDescription:
-      '同一時刻於維港海域交匯：#828 Ulfred、Pyrrhus 與 Epsitha 開門墜入海底發生紫色大爆炸致 Epsitha 遇溺身亡；#818 真 Undar 表白失敗與 Zepa 搭船散心目擊紫光三影游上變兩影。',
-    url: 'https://undarfly.netlify.app',
-  },
 
-  // =========================================================================
-  // 第五紀元：竹篙灣頂包、身份替代與偵探遊戲（2022 — 2024）
-  // =========================================================================
+  // 第五紀元
   {
     id: 'era5-2022-0205-pennybay',
     year: 2022.1,
@@ -628,36 +922,6 @@ export const TIMELINE_EVENTS = [
     universe: 818,
     title: 'Pyrrhus 決定留在 #818 不回家',
     description: 'Pyrrhus 在 #818 拍拖，決定 move on 不回 #828。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era5-2023-05-innowing',
-    groupId: 'grp-2023-05-innowing',
-    year: 2023.36,
-    dateLabel: '2023.5.1 – 5.4',
-    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
-    universe: 818,
-    title: 'InnoWing 實驗室意外與身份頂替',
-    description:
-      '5.2 Arthur 逼真 Undar 拍卡進實驗室，真 Undar 誤觸穿梭機傳送至 #817 寒港（兩分鐘後爆炸）；5.4 Ulfred 回來全面頂替 Undar 身份及 Stack Undarflow。',
-    groupTitle: 'InnoWing 實驗室意外：身份互換',
-    groupDescription:
-      '2023.5.2 真 Undar 誤觸穿梭機由 #818 被傳送至 #817 寒港並從此墮落；Ulfred 順勢在 #818 全面頂替其身份及 Stack Undarflow，並與 Pyrrhus 反面。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era5-2023-05-undar-817',
-    groupId: 'grp-2023-05-innowing',
-    year: 2023.37,
-    dateLabel: '2023.5 – 2026.12',
-    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
-    universe: 817,
-    title: '真 Undar 流落寒港墮落',
-    description:
-      '傳送至 #817 寒港的真 Undar 遺失學生證並被踢出 CSA 莊，此後於 #817 墮落「打劫縱火運白粉」三年半。',
-    groupTitle: 'InnoWing 實驗室意外：身份互換',
-    groupDescription:
-      '2023.5.2 真 Undar 誤觸穿梭機由 #818 被傳送至 #817 寒港並從此墮落；Ulfred 順勢在 #818 全面頂替其身份及 Stack Undarflow，並與 Pyrrhus 反面。',
     url: 'https://undarfly.netlify.app',
   },
   {
@@ -737,9 +1001,7 @@ export const TIMELINE_EVENTS = [
     url: 'https://undarfly.netlify.app',
   },
 
-  // =========================================================================
-  // 第六紀元：太陽風暴重聯、初選案、預言與墮落起點（2025）
-  // =========================================================================
+  // 第六紀元
   {
     id: 'era6-2025-01-wk1',
     year: 2025.04,
@@ -768,6 +1030,7 @@ export const TIMELINE_EVENTS = [
     dateLabel: '2025.5.10 22:14',
     era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
     universe: 818,
+    zoomtimeid: 'zt-2025-hyp',
     title: '儲滿一年能量重連 Christine',
     description:
       'Ulfred 儲滿一年太陽風暴能量接通 #817 的 Christine，驚悉 Tenison 已找到回家方法；Christine 與 Tenison 隨後赴 #833 籌備參選。',
@@ -779,79 +1042,10 @@ export const TIMELINE_EVENTS = [
     dateLabel: '2025.6.9 – 7月底',
     era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
     universe: 818,
+    zoomtimeid: 'zt-2025-hyp',
     title: '組建特別莊 HYPalexia 參選 #833 初選',
     description:
       '海難 3.5 周年之日，Ulfred 決定組 HYPalexia（Stack Undarflow + UCM）；7月底 7人（橫跨 #829/#828/#821/#818）報名 #833 HKUCMA 初選。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era6-2025-08-trial-833',
-    groupId: 'grp-2025-hypalexia',
-    year: 2025.61,
-    dateLabel: '2025.8.6 – 8.15',
-    era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
-    universe: 833,
-    title: '《HypAlexia 七人初選案》主審庭（高宮）',
-    description: '高宮校政安全處於 8.6 拘捕 7 人，主席 Alexia Shiu 於 8.15 宣判。',
-    groupTitle: '《HypAlexia 七人初選案》跨宇宙拘捕與審訊',
-    groupDescription:
-      '2025.8.6–8.15 高宮大學校政安全處跨宇宙拘捕來自 #829、#828、#821、#818 的 7 名參選人。8.15 裁定 Ulfred 罪成遣返 #818 並沒收 Stack Undarflow 發言權；Tenison 與 Christine 則續囚 #833 監獄。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era6-2025-08-trial-829',
-    groupId: 'grp-2025-hypalexia',
-    year: 2025.615,
-    dateLabel: '2025.8.6 – 8.15',
-    era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
-    universe: 829,
-    title: 'Tenison、Christine、Manison 被囚 #833',
-    description: '來自 #829 的三名成員落網，Tenison 與 Christine 續囚 #833 監獄結識 L 與 D。',
-    groupTitle: '《HypAlexia 七人初選案》跨宇宙拘捕與審訊',
-    groupDescription:
-      '2025.8.6–8.15 高宮大學校政安全處跨宇宙拘捕來自 #829、#828、#821、#818 的 7 名參選人。8.15 裁定 Ulfred 罪成遣返 #818 並沒收 Stack Undarflow 發言權；Tenison 與 Christine 則續囚 #833 監獄。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era6-2025-08-trial-828',
-    groupId: 'grp-2025-hypalexia',
-    year: 2025.618,
-    dateLabel: '2025.8.6 – 8.15',
-    era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
-    universe: 828,
-    title: 'Ulfred（#828 Anchor Being）被判罪成',
-    description: 'Ulfred 被判意圖洩露宇宙機密等罪成，留下跨宇宙犯罪紀錄。',
-    groupTitle: '《HypAlexia 七人初選案》跨宇宙拘捕與審訊',
-    groupDescription:
-      '2025.8.6–8.15 高宮大學校政安全處跨宇宙拘捕來自 #829、#828、#821、#818 的 7 名參選人。8.15 裁定 Ulfred 罪成遣返 #818 並沒收 Stack Undarflow 發言權；Tenison 與 Christine 則續囚 #833 監獄。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era6-2025-08-trial-821',
-    groupId: 'grp-2025-hypalexia',
-    year: 2025.62,
-    dateLabel: '2025.8.6 – 8.15',
-    era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
-    universe: 821,
-    title: 'John（#821）涉案受審',
-    description: '代表 #821 參選的 John 亦同列 HypAlexia 七人案被告。',
-    groupTitle: '《HypAlexia 七人初選案》跨宇宙拘捕與審訊',
-    groupDescription:
-      '2025.8.6–8.15 高宮大學校政安全處跨宇宙拘捕來自 #829、#828、#821、#818 的 7 名參選人。8.15 裁定 Ulfred 罪成遣返 #818 並沒收 Stack Undarflow 發言權；Tenison 與 Christine 則續囚 #833 監獄。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era6-2025-08-trial-818',
-    groupId: 'grp-2025-hypalexia',
-    year: 2025.622,
-    dateLabel: '2025.8.6 – 8.15',
-    era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
-    universe: 818,
-    title: 'Starlin、Eric 被捕及 Ulfred 被遣返 #818',
-    description: '高宮上門拘捕 #818 的 Starlin 與 Eric，Ulfred 遭沒收 Stack Undarflow 發言權遣返。',
-    groupTitle: '《HypAlexia 七人初選案》跨宇宙拘捕與審訊',
-    groupDescription:
-      '2025.8.6–8.15 高宮大學校政安全處跨宇宙拘捕來自 #829、#828、#821、#818 的 7 名參選人。8.15 裁定 Ulfred 罪成遣返 #818 並沒收 Stack Undarflow 發言權；Tenison 與 Christine 則續囚 #833 監獄。',
     url: 'https://undarfly.netlify.app',
   },
   {
@@ -899,9 +1093,7 @@ export const TIMELINE_EVENTS = [
     url: 'https://undarfly.netlify.app',
   },
 
-  // =========================================================================
-  // 第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生（2026 — 2027.1）
-  // =========================================================================
+  // 第七紀元
   {
     id: 'era7-2026-02-esquare',
     year: 2026.12,
@@ -940,19 +1132,9 @@ export const TIMELINE_EVENTS = [
     dateLabel: '2026.8月底 (9月履新)',
     era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
     universe: 818,
+    zoomtimeid: 'zt-2026-end',
     title: '獲聘西幻美算中學數學科教席',
     description: '朋友協助 Ulfred 獲聘港島西幻美算（美術）中學數學科教席，9 月履新。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era7-2026-09-escape-33l',
-    year: 2026.7,
-    dateLabel: '2026.9',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
-    universe: 833,
-    title: '33R 回宮；#33L 與 #33Ls 逃亡至 #818',
-    description:
-      '#831 的 33R 意外傳回 #833 重遇 W；政治犯 #33L (Laurie) 與 #33Ls (Lois) 從 #833 逃亡穿梭至 #818 找到 Ulfred。',
     url: 'https://undarfly.netlify.app',
   },
   {
@@ -961,6 +1143,7 @@ export const TIMELINE_EVENTS = [
     dateLabel: '2026.10 (10.26 #828 預言2)',
     era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
     universe: 818,
+    zoomtimeid: 'zt-2026-end',
     title: '弟兄勸諫、Lewis 怨恨與《出軌的預言2》',
     description:
       '主內弟兄勸諫 Ulfred 熱誠被冰封遭反駁；離教的 Lewis 極度怨恨 Ulfred。同月 10.26 為 #828《出軌的預言 2》時間線。',
@@ -972,6 +1155,7 @@ export const TIMELINE_EVENTS = [
     dateLabel: '2026.11',
     era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
     universe: 833,
+    zoomtimeid: 'zt-2026-end',
     title: '#832 + #833 Incursion（對撞事件）爆發',
     description:
       '#832 與 #833 正式爆發 Incursion 對撞並向 #831 撞擊崩塌，衝擊波逼近 #829 與 #828。',
@@ -983,6 +1167,7 @@ export const TIMELINE_EVENTS = [
     dateLabel: '2026.11月初 – 11.11',
     era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
     universe: 818,
+    zoomtimeid: 'zt-2026-end',
     title: 'Lewis 毒殺陰謀與課室掌摑案',
     description:
       'Lewis 寄出假死訊與混入劇毒的白粉；Ulfred 崩潰服食後於 11.9 掌摑學生 Gary，11.11 被捕送院驗出器官衰竭僅餘個半月命。',
@@ -994,221 +1179,34 @@ export const TIMELINE_EVENTS = [
     dateLabel: '2026.11.18 – 11.30',
     era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
     universe: 818,
+    zoomtimeid: 'zt-2026-end',
     title: '改列企圖謀殺與《道歉聲明》絕筆',
     description:
       '11.19《U報》報導改列「企圖謀殺」撤控；Ulfred 向 Gary 一家道歉後搬往大美督，11.30 發佈《行詐騙的基督徒》道歉聲明絕筆。',
     url: 'https://undarfly.netlify.app',
   },
-  {
-    id: 'era7-2026-1209-evac-829',
-    groupId: 'grp-2026-1209-anchor',
-    year: 2026.955,
-    dateLabel: '2026.12.9 (海難五周年)',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
-    universe: 829,
-    title: 'Christine（#829 Anchor Being）獲救返鄉',
-    description: '#829 科學家啟動救援，將 Christine 從 #833 獄中接回 #829。',
-    groupTitle: '2026.12.9 Anchor Being 緊急大撤離',
-    groupDescription:
-      'Incursion 逼近下，各宇宙科學家於 12.9 緊急定位並撤離各自 Anchor Being：Ulfred 於大美督海中瞬間傳回 #828 治癒劇毒；Christine 從 #833 接回 #829；流落 #817 的黑化原身 Undar 亦被接回 #818。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era7-2026-1209-evac-828',
-    groupId: 'grp-2026-1209-anchor',
-    year: 2026.96,
-    dateLabel: '2026.12.9 (海難五周年)',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
-    universe: 828,
-    title: 'Ulfred（#828 Anchor Being）海中傳送獲救',
-    description: '於大美督投海一刻被 #828 科學家緊急傳送回 #828 並治癒劇毒。',
-    groupTitle: '2026.12.9 Anchor Being 緊急大撤離',
-    groupDescription:
-      'Incursion 逼近下，各宇宙科學家於 12.9 緊急定位並撤離各自 Anchor Being：Ulfred 於大美督海中瞬間傳回 #828 治癒劇毒；Christine 從 #833 接回 #829；流落 #817 的黑化原身 Undar 亦被接回 #818。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era7-2026-1209-evac-818',
-    groupId: 'grp-2026-1209-anchor',
-    year: 2026.963,
-    dateLabel: '2026.12.9 (海難五周年)',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
-    universe: 818,
-    title: '原身 Undar（#818 Anchor Being）歸位',
-    description: '黑化原身 Undar 從 #817 被接回 #818，直面 Pyrrhus 與舊友。',
-    groupTitle: '2026.12.9 Anchor Being 緊急大撤離',
-    groupDescription:
-      'Incursion 逼近下，各宇宙科學家於 12.9 緊急定位並撤離各自 Anchor Being：Ulfred 於大美督海中瞬間傳回 #828 治癒劇毒；Christine 從 #833 接回 #829；流落 #817 的黑化原身 Undar 亦被接回 #818。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era7-2026-1209-evac-817',
-    groupId: 'grp-2026-1209-anchor',
-    year: 2026.966,
-    dateLabel: '2026.12.9 (海難五周年)',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
-    universe: 817,
-    title: '原身 Undar 撤離 #817 寒港',
-    description: '結束在 #817 寒港長達三年半的犯罪流亡並傳回 #818。',
-    groupTitle: '2026.12.9 Anchor Being 緊急大撤離',
-    groupDescription:
-      'Incursion 逼近下，各宇宙科學家於 12.9 緊急定位並撤離各自 Anchor Being：Ulfred 於大美督海中瞬間傳回 #828 治癒劇毒；Christine 從 #833 接回 #829；流落 #817 的黑化原身 Undar 亦被接回 #818。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era7-2027-01-bw-833',
-    groupId: 'grp-2027-battleworld',
-    year: 2027.06,
-    dateLabel: '2026.12 — 2027.1',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
-    universe: 833,
-    title: '#833 併入 #83X Battleworld',
-    description: '高宮宇宙撞擊合併成為 #83X Battleworld 一部分。',
-    groupTitle: '#83X Battleworld 誕生與《Battle of the Wongs》序幕',
-    groupDescription:
-      '#831、#832 與 #833 徹底撞擊並合併成單一巨大的「Battleworld（#83X）」！2027年1月各路歸位主角與滯留 #818 的 #33L (Laurie) 正式迎戰終極戰役《Battle of the Wongs》。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era7-2027-01-bw-832',
-    groupId: 'grp-2027-battleworld',
-    year: 2027.07,
-    dateLabel: '2026.12 — 2027.1',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
-    universe: 832,
-    title: '#832 併入 #83X Battleworld',
-    description: '彤港宇宙與 #833、#831 融合為 #83X Battleworld。',
-    groupTitle: '#83X Battleworld 誕生與《Battle of the Wongs》序幕',
-    groupDescription:
-      '#831、#832 與 #833 徹底撞擊並合併成單一巨大的「Battleworld（#83X）」！2027年1月各路歸位主角與滯留 #818 的 #33L (Laurie) 正式迎戰終極戰役《Battle of the Wongs》。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
-    id: 'era7-2027-01-bw-831',
-    groupId: 'grp-2027-battleworld',
-    year: 2027.08,
-    dateLabel: '2026.12 — 2027.1',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
-    universe: 831,
-    title: '#831 併入 #83X Battleworld',
-    description: '黃港（WK1）徹底撞擊合併進 #83X Battleworld。',
-    groupTitle: '#83X Battleworld 誕生與《Battle of the Wongs》序幕',
-    groupDescription:
-      '#831、#832 與 #833 徹底撞擊並合併成單一巨大的「Battleworld（#83X）」！2027年1月各路歸位主角與滯留 #818 的 #33L (Laurie) 正式迎戰終極戰役《Battle of the Wongs》。',
-    url: 'https://undarfly.netlify.app',
-  },
 ];
 
-export const TIMELINE_ARROWS = [
-  // 193 AD 五帝之年大分歧 (#833 -> #829, #833 -> #818)
-  {
-    id: 'arr-193-833-829',
-    groupId: 'grp-193ad-rome',
-    fromEventId: 'era1-193ad-upper-calendar',
-    toEventId: 'era1-193ad-mid-upper-rome',
-  },
-  {
-    id: 'arr-193-829-818',
-    groupId: 'grp-193ad-rome',
-    fromEventId: 'era1-193ad-mid-upper-rome',
-    toEventId: 'era1-193ad-lower-rome',
-  },
-
-  // 2018.8.31 八月尾之戰連鎖逃亡 (#833 -> #832 -> #831 -> #821)
-  {
-    id: 'arr-2018-833-832',
-    groupId: 'grp-2018-0831',
-    fromEventId: 'era4-2018-0831-833',
-    toEventId: 'era4-2018-0831-832',
-  },
-  {
-    id: 'arr-2018-832-831',
-    groupId: 'grp-2018-0831',
-    fromEventId: 'era4-2018-0831-832',
-    toEventId: 'era4-2018-0831-831',
-  },
-  {
-    id: 'arr-2018-831-821',
-    groupId: 'grp-2018-0831',
-    fromEventId: 'era4-2018-0831-831',
-    toEventId: 'era4-2018-0831-21fk',
-  },
-
-  // 2021.12.9 維港紫色大爆炸 (#828 -> #818)
-  {
-    id: 'arr-2021-828-818',
-    groupId: 'grp-2021-1209-sea',
-    fromEventId: 'era4-2021-1209-explosion-828',
-    toEventId: 'era4-2021-1209-explosion-818',
-  },
-
-  // 2023.5.2 InnoWing 實驗室意外 (#818 -> #817)
-  {
-    id: 'arr-2023-818-817',
-    groupId: 'grp-2023-05-innowing',
-    fromEventId: 'era5-2023-05-innowing',
-    toEventId: 'era5-2023-05-undar-817',
-  },
-
-  // 2025.8 HypAlexia 七人初選案（眾人赴 #833 參選受審）
-  {
-    id: 'arr-2025-829-833',
-    groupId: 'grp-2025-hypalexia',
-    fromEventId: 'era6-2025-08-trial-829',
-    toEventId: 'era6-2025-08-trial-833',
-  },
-  {
-    id: 'arr-2025-828-833',
-    groupId: 'grp-2025-hypalexia',
-    fromEventId: 'era6-2025-08-trial-828',
-    toEventId: 'era6-2025-08-trial-833',
-  },
-  {
-    id: 'arr-2025-821-833',
-    groupId: 'grp-2025-hypalexia',
-    fromEventId: 'era6-2025-08-trial-821',
-    toEventId: 'era6-2025-08-trial-833',
-  },
-  {
-    id: 'arr-2025-818-833',
-    groupId: 'grp-2025-hypalexia',
-    fromEventId: 'era6-2025-08-trial-818',
-    toEventId: 'era6-2025-08-trial-833',
-  },
-
-  // 2026.9 #33L & #33Ls 逃亡 (#833 -> #818)
-  {
-    id: 'arr-2026-09-833-818',
-    groupId: 'grp-2026-09-escape',
-    fromEventId: 'era7-2026-09-escape-833',
-    toEventId: 'era7-2026-09-escape-818',
-  },
-
-  // 2026.12.9 Anchor Being 緊急大撤離 (#818 -> #828, #817 -> #818)
-  {
-    id: 'arr-2026-1209-818-828',
-    groupId: 'grp-2026-1209-anchor',
-    fromEventId: 'era7-2026-1209-evac-818',
-    toEventId: 'era7-2026-1209-evac-828',
-  },
-  {
-    id: 'arr-2026-1209-817-818',
-    groupId: 'grp-2026-1209-anchor',
-    fromEventId: 'era7-2026-1209-evac-817',
-    toEventId: 'era7-2026-1209-evac-818',
-  },
-
-  // 2027.1 Battleworld 撞擊合併 (#833 -> #831, #832 -> #831)
-  {
-    id: 'arr-2027-833-831',
-    groupId: 'grp-2027-battleworld',
-    fromEventId: 'era7-2027-01-bw-833',
-    toEventId: 'era7-2027-01-bw-831',
-  },
-  {
-    id: 'arr-2027-832-831',
-    groupId: 'grp-2027-battleworld',
-    fromEventId: 'era7-2027-01-bw-832',
-    toEventId: 'era7-2027-01-bw-831',
-  },
+// ===========================================================================
+// 3. Derived Flat Exports (consumed by MultiverseTimeline & Arrow)
+// ===========================================================================
+export const TIMELINE_EVENTS = [
+  ...SINGLE_EVENTS,
+  ...GROUP_EVENTS.flatMap((group) => group.events),
 ];
+
+export const TIMELINE_ARROWS = GROUP_EVENTS.flatMap((group) => group.arrows);
+
+export const ZOOM_TIMES = GROUP_EVENTS.reduce((acc, group) => {
+  if (group.zoom) {
+    acc[group.zoom.id] = group.zoom;
+  }
+  return acc;
+}, {});
+
+// Include any standalone ZoomTime references if attached directly to SINGLE_EVENTS
+SINGLE_EVENTS.forEach((evt) => {
+  if (evt.zoom instanceof ZoomTime) {
+    ZOOM_TIMES[evt.zoom.id] = evt.zoom;
+  }
+});

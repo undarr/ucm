@@ -10,6 +10,7 @@ import {
   UNIVERSES,
   UNIVERSE_BOTTOM,
   UNIVERSE_TOP,
+  ZOOM_TIMES,
 } from '../data/multiverseData';
 import Arrow from './Arrow';
 import Era from './Era';
@@ -22,6 +23,9 @@ const STICKY_TAG_LEFT = 26;
 const RIGHT_MARGIN = 24;
 const FADE_WIDTH = 44;
 const POPUP_WIDTH = 270;
+
+const ZOOM_TIME_TARGET_SHARE = 0.2; // Expanded zoomtime segment takes 20% of timeline width
+const ZOOM_TIME_DURATION_MS = 500; // 0.5s smooth animation
 
 function formatYear(year) {
   return year < 0 ? `${Math.abs(year)} BC` : `${year} AD`;
@@ -36,6 +40,97 @@ function formatTrackedYear(year) {
 
 function clamp01(val) {
   return Math.max(0, Math.min(1, val));
+}
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+/**
+ * Compute piecewise warp helpers for active/animating zoomtime windows.
+ * Each window expands its post-40AD ratio span so that at progress=1 it takes
+ * ZOOM_TIME_TARGET_SHARE (20%) of the post-transition width.
+ */
+function buildZoomTimeWarp(zoomProgressMap) {
+  const activeSegments = [];
+  zoomProgressMap.forEach((progress, id) => {
+    if (progress <= 0.0001) return;
+    const zt = ZOOM_TIMES[id];
+    if (!zt || zt.zoomto <= zt.zoomfrom) return;
+
+    const rFrom = postYearToRatio(zt.zoomfrom);
+    const rTo = postYearToRatio(zt.zoomto);
+    const baseLen = rTo - rFrom;
+    if (baseLen <= 0.0001) return;
+
+    const maxExtra =
+      baseLen >= ZOOM_TIME_TARGET_SHARE
+        ? 0
+        : (ZOOM_TIME_TARGET_SHARE - baseLen) / (1 - ZOOM_TIME_TARGET_SHARE);
+
+    if (maxExtra > 0) {
+      activeSegments.push({
+        rFrom,
+        rTo,
+        baseLen,
+        extra: progress * maxExtra,
+      });
+    }
+  });
+
+  if (activeSegments.length === 0) {
+    return {
+      totalScale: 1,
+      warpRatio: (r) => r,
+      unwarpRatio: (u) => u,
+    };
+  }
+
+  let totalExtra = 0;
+  activeSegments.forEach((seg) => {
+    totalExtra += seg.extra;
+  });
+  const totalScale = 1 + totalExtra;
+
+  const evalRawExpanded = (r) => {
+    let val = r;
+    for (let i = 0; i < activeSegments.length; i += 1) {
+      const seg = activeSegments[i];
+      if (r > seg.rFrom) {
+        const t = Math.min(1, (r - seg.rFrom) / seg.baseLen);
+        val += seg.extra * t;
+      }
+    }
+    return val;
+  };
+
+  // Precompute sorted breakpoints for exact inversion (for tracked year label)
+  const bpSet = new Set([0, 1]);
+  activeSegments.forEach((seg) => {
+    bpSet.add(seg.rFrom);
+    bpSet.add(seg.rTo);
+  });
+  const breakpoints = Array.from(bpSet).sort((a, b) => a - b);
+  const mappedBreakpoints = breakpoints.map((r) => evalRawExpanded(r) / totalScale);
+
+  const warpRatio = (r) => evalRawExpanded(clamp01(r)) / totalScale;
+
+  const unwarpRatio = (u) => {
+    const clampedU = clamp01(u);
+    for (let i = 0; i < mappedBreakpoints.length - 1; i += 1) {
+      const u0 = mappedBreakpoints[i];
+      const u1 = mappedBreakpoints[i + 1];
+      if (clampedU >= u0 && clampedU <= u1) {
+        const span = u1 - u0;
+        if (span <= 1e-9) return breakpoints[i];
+        const t = (clampedU - u0) / span;
+        return breakpoints[i] + t * (breakpoints[i + 1] - breakpoints[i]);
+      }
+    }
+    return 1;
+  };
+
+  return { totalScale, warpRatio, unwarpRatio };
 }
 
 export default function MultiverseTimeline() {
@@ -55,6 +150,15 @@ export default function MultiverseTimeline() {
   // Universe selection modal state
   const [modalConfig, setModalConfig] = useState(null);
   const [draftUniverses, setDraftUniverses] = useState(() => new Set(UNIVERSES));
+
+  // Concurrent zoomtime animation state
+  const [zoomProgressMap, setZoomProgressMap] = useState(() => new Map());
+  const [isZoomAnimating, setIsZoomAnimating] = useState(false);
+
+  const zoomAnimEntriesRef = useRef(new Map());
+  const zoomRafRef = useRef(null);
+  const activeZoomTimeIdRef = useRef(null);
+  const scrollAnchorRef = useRef(null);
 
   const dragState = useRef({
     active: false,
@@ -88,38 +192,105 @@ export default function MultiverseTimeline() {
     return () => observer.disconnect();
   }, []);
 
-  // Compute responsive horizontal & vertical geometry
-  const layout = useMemo(() => {
-    const baseWidth = Math.max(720, viewportSize.width);
-    const canvasWidth = hZoom === 1 ? viewportSize.width : baseWidth * hZoom;
+  // Cleanup any running animation frame on unmount
+  useEffect(
+    () => () => {
+      if (zoomRafRef.current) {
+        cancelAnimationFrame(zoomRafRef.current);
+      }
+    },
+    []
+  );
 
-    const startX = Math.min(90, Math.max(64, Math.round(canvasWidth * 0.045)));
-    const primeSpan = Math.min(180, Math.max(88, Math.round(canvasWidth * 0.055)));
+  const zoomWarp = useMemo(
+    () => buildZoomTimeWarp(zoomProgressMap),
+    [zoomProgressMap]
+  );
+
+  const renderedTicks = useMemo(() => {
+    const base = TIMELINE_TICKS.map((tick) => ({
+      key: `tick-${tick.year}`,
+      year: tick.year,
+      label: tick.label,
+      isSplit: tick.year === SPLIT_YEAR,
+      isTemp: false,
+      extraOpacity: 1,
+    }));
+
+    const temp = [];
+    zoomProgressMap.forEach((progress, id) => {
+      if (progress <= 0.02) return;
+      const zt = ZOOM_TIMES[id];
+      if (!zt) return;
+
+      if (zt.zoomfromlabel) {
+        temp.push({
+          key: `temp-from-${id}`,
+          year: zt.zoomfrom,
+          label: zt.zoomfromlabel,
+          isSplit: false,
+          isTemp: true,
+          extraOpacity: progress,
+        });
+      }
+      if (zt.zoomtolabel) {
+        temp.push({
+          key: `temp-to-${id}`,
+          year: zt.zoomto,
+          label: zt.zoomtolabel,
+          isSplit: false,
+          isTemp: true,
+          extraOpacity: progress,
+        });
+      }
+    });
+
+    return [...base, ...temp];
+  }, [zoomProgressMap]);
+
+  // Compute horizontal & vertical geometry (including dynamic zoomtime expansion)
+  const computeLayout = (warp) => {
+    const baseWidth = Math.max(720, viewportSize.width);
+    const unexpandedCanvasWidth = hZoom === 1 ? viewportSize.width : baseWidth * hZoom;
+
+    const startX = Math.min(90, Math.max(64, Math.round(unexpandedCanvasWidth * 0.045)));
+    const primeSpan = Math.min(
+      180,
+      Math.max(88, Math.round(unexpandedCanvasWidth * 0.055))
+    );
     const splitX = startX + primeSpan;
 
-    const branchCurveWidth = Math.max(52, Math.round(canvasWidth * 0.036));
+    const branchCurveWidth = Math.max(52, Math.round(unexpandedCanvasWidth * 0.036));
     const branchEndX = splitX + branchCurveWidth;
 
     const fractureLabelSpace = hZoom === 1 ? 82 : 96;
     const transitionStartX = branchEndX + fractureLabelSpace;
-    const transitionWidth = Math.max(36, Math.round(canvasWidth * 0.025));
+    const transitionWidth = Math.max(36, Math.round(unexpandedCanvasWidth * 0.025));
     const transitionEndX = transitionStartX + transitionWidth;
     const postStartX = transitionEndX + (hZoom === 1 ? 118 : 148);
-    const endX = canvasWidth - (hZoom === 1 ? 115 : RIGHT_MARGIN + FADE_WIDTH + 8);
+
+    const rightPad = hZoom === 1 ? 115 : RIGHT_MARGIN + FADE_WIDTH + 8;
+    const basePostSpan = Math.max(240, unexpandedCanvasWidth - rightPad - postStartX);
+
+    // At 1x zoom, keep canvasWidth fitted to screen (no horizontal scrolling needed);
+    // At 2x/4x, expand the post-transition span by warp.totalScale.
+    const postSpan = hZoom === 1 ? basePostSpan : basePostSpan * warp.totalScale;
+    const endX = postStartX + postSpan;
+    const canvasWidth = hZoom === 1 ? viewportSize.width : endX + rightPad;
 
     const yearToX = (year) => {
       if (year <= SPLIT_YEAR) {
         const ratio = (year - START_YEAR) / (SPLIT_YEAR - START_YEAR);
         return startX + ratio * (splitX - startX);
       }
-      const ratio = postYearToRatio(year);
-      return postStartX + ratio * (endX - postStartX);
+      const warped = warp.warpRatio(postYearToRatio(year));
+      return postStartX + warped * postSpan;
     };
 
     const xToPostYear = (x) => {
       if (x <= postStartX) return SPLIT_YEAR;
-      const ratio = clamp01((x - postStartX) / Math.max(1, endX - postStartX));
-      return ratioToPostYear(ratio);
+      const warpedU = clamp01((x - postStartX) / Math.max(1, postSpan));
+      return ratioToPostYear(warp.unwarpRatio(warpedU));
     };
 
     const baseHeight = Math.max(480, viewportSize.height);
@@ -163,9 +334,35 @@ export default function MultiverseTimeline() {
       tickLineStartY,
       getUniverseY,
     };
-  }, [viewportSize, hZoom, vZoom]);
+  };
 
-  // Preserve horizontal scroll center when changing horizontal zoom
+  const layout = useMemo(
+    () => computeLayout(zoomWarp),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [viewportSize, hZoom, vZoom, zoomWarp]
+  );
+
+  // Keep selected/deselected anchor dot visually steady in viewport during zoomtime animation
+  useLayoutEffect(() => {
+    const anchor = scrollAnchorRef.current;
+    const container = scrollContainerRef.current;
+    if (!anchor || !container || hZoom === 1) return;
+
+    const newWorldX = layout.yearToX(anchor.year);
+    const maxScroll = Math.max(0, layout.canvasWidth - container.clientWidth);
+    const nextScrollLeft = Math.max(
+      0,
+      Math.min(maxScroll, newWorldX - anchor.targetVX)
+    );
+    container.scrollLeft = nextScrollLeft;
+    setScrollLeft(nextScrollLeft);
+
+    if (!isZoomAnimating) {
+      scrollAnchorRef.current = null;
+    }
+  }, [layout, hZoom, isZoomAnimating]);
+
+  // Preserve horizontal scroll center when changing horizontal zoom (1x/2x/4x)
   useLayoutEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
@@ -183,12 +380,10 @@ export default function MultiverseTimeline() {
       container.scrollLeft = nextLeft;
       setScrollLeft(nextLeft);
       hAnchorRatioRef.current = null;
-    } else {
-      setScrollLeft(container.scrollLeft);
     }
   }, [hZoom, layout.canvasWidth]);
 
-  // Preserve vertical scroll center when changing vertical zoom
+  // Preserve vertical scroll center when changing vertical zoom (1x/2x/4x)
   useLayoutEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
@@ -206,20 +401,126 @@ export default function MultiverseTimeline() {
     }
   }, [vZoom, layout.canvasHeight]);
 
-  // Escape closes modal first, or open popover
+  // Start concurrent 0.5s expand/shrink animation whenever active zoomtimeid changes
+  const triggerZoomTimeTransition = (nextZoomTimeId, anchorYear) => {
+    const prevZoomTimeId = activeZoomTimeIdRef.current;
+    if (nextZoomTimeId === prevZoomTimeId) return;
+
+    activeZoomTimeIdRef.current = nextZoomTimeId;
+
+    const container = scrollContainerRef.current;
+    if (container && anchorYear != null && hZoom > 1) {
+      const currentX = layout.yearToX(anchorYear);
+      scrollAnchorRef.current = {
+        year: anchorYear,
+        targetVX: currentX - container.scrollLeft,
+      };
+    } else {
+      scrollAnchorRef.current = null;
+    }
+
+    const now = performance.now();
+    const entries = zoomAnimEntriesRef.current;
+
+    // Shrink any currently expanded/expanding windows (concurrently!)
+    entries.forEach((entry, id) => {
+      if (id !== nextZoomTimeId && (entry.progress > 0 || entry.to > 0)) {
+        entries.set(id, {
+          from: entry.progress,
+          to: 0,
+          progress: entry.progress,
+          startTime: now,
+        });
+      }
+    });
+
+    // Expand the newly chosen zoomtimeid
+    if (nextZoomTimeId && ZOOM_TIMES[nextZoomTimeId]) {
+      const existing = entries.get(nextZoomTimeId);
+      const startProgress = existing ? existing.progress : 0;
+      entries.set(nextZoomTimeId, {
+        from: startProgress,
+        to: 1,
+        progress: startProgress,
+        startTime: now,
+      });
+    }
+
+    if (entries.size === 0) return;
+
+    if (zoomRafRef.current) {
+      cancelAnimationFrame(zoomRafRef.current);
+    }
+    setIsZoomAnimating(true);
+
+    const step = (frameNow) => {
+      let anyAnimating = false;
+      const nextSnapshot = new Map();
+
+      entries.forEach((entry, id) => {
+        const elapsed = frameNow - entry.startTime;
+        const rawT = Math.min(1, Math.max(0, elapsed / ZOOM_TIME_DURATION_MS));
+        const eased = easeInOutCubic(rawT);
+        const currentProgress = entry.from + (entry.to - entry.from) * eased;
+
+        entry.progress = currentProgress;
+
+        if (rawT < 1) {
+          anyAnimating = true;
+        }
+
+        if (currentProgress > 0.0001 || rawT < 1) {
+          nextSnapshot.set(id, currentProgress);
+        } else {
+          entries.delete(id);
+        }
+      });
+
+      setZoomProgressMap(nextSnapshot);
+
+      if (anyAnimating) {
+        zoomRafRef.current = requestAnimationFrame(step);
+      } else {
+        zoomRafRef.current = null;
+        setIsZoomAnimating(false);
+      }
+    };
+
+    zoomRafRef.current = requestAnimationFrame(step);
+  };
+
+  // Helper to select or deselect an event and trigger any zoomtime animation
+  const applyEventSelection = (nextEvt) => {
+    if (isZoomAnimating) return;
+
+    if (!nextEvt) {
+      const prevEvt = visibleEvents.find((e) => e.id === selectedEventId) || null;
+      setSelectedEventId(null);
+      triggerZoomTimeTransition(null, prevEvt ? prevEvt.year : null);
+      return;
+    }
+
+    setSelectedEventId(nextEvt.id);
+    const nextZoomId = nextEvt.zoomtimeid || null;
+    triggerZoomTimeTransition(nextZoomId, nextEvt.year);
+  };
+
+  // Escape closes modal first, or open popover (blocked during animation)
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
+        if (isZoomAnimating) return;
         if (modalConfig) {
           setModalConfig(null);
-        } else {
-          setSelectedEventId(null);
+        } else if (selectedEventId) {
+          applyEventSelection(null);
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [modalConfig]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modalConfig, isZoomAnimating, selectedEventId]);
 
   const visibleUniverses = useMemo(
     () => UNIVERSES.filter((u) => activeUniverses.has(u)),
@@ -303,7 +604,6 @@ export default function MultiverseTimeline() {
   const isCompactX = hZoom === 1;
   const isCompactY = vZoom === 1;
 
-  // Sticky tag horizontal metrics
   const hasRangeTag = disabledGapLines.some((g) => g.minNum !== g.maxNum);
   const tagWidthEstimate = hasRangeTag
     ? isCompactY
@@ -321,7 +621,6 @@ export default function MultiverseTimeline() {
   const stickyRightWorldX = stickyColumnWorldX + tagWidthEstimate;
   const stickyClearViewportX = STICKY_TAG_LEFT + tagWidthEstimate + 10;
 
-  // Tracked year at the leftmost point of the sticky tag/era column
   const trackedYearLabel = useMemo(() => {
     const trackedWorldX = scrollLeft + STICKY_TAG_LEFT;
     return formatTrackedYear(layout.xToPostYear(trackedWorldX));
@@ -359,14 +658,12 @@ export default function MultiverseTimeline() {
     return Math.min(leftOpacity, rightOpacity);
   };
 
-  // Lookup map for all events (used by Arrow to reach both active & disabled endpoints)
   const eventsById = useMemo(() => {
     const map = new Map();
     TIMELINE_EVENTS.forEach((evt) => map.set(evt.id, evt));
     return map;
   }, []);
 
-  // Active events only
   const visibleEvents = useMemo(
     () =>
       TIMELINE_EVENTS.filter(
@@ -394,7 +691,7 @@ export default function MultiverseTimeline() {
   const isGroupPopup = activeGroupEvents.length > 1;
 
   const handleHorizontalZoomChange = (nextZoom) => {
-    if (nextZoom === hZoom) return;
+    if (isZoomAnimating || nextZoom === hZoom) return;
     const container = scrollContainerRef.current;
     if (container && layout.canvasWidth > 0) {
       const currentCenter = container.scrollLeft + container.clientWidth / 2;
@@ -404,7 +701,7 @@ export default function MultiverseTimeline() {
   };
 
   const handleVerticalZoomChange = (nextZoom) => {
-    if (nextZoom === vZoom) return;
+    if (isZoomAnimating || nextZoom === vZoom) return;
     const container = scrollContainerRef.current;
     if (container && layout.canvasHeight > 0) {
       const currentCenter = container.scrollTop + container.clientHeight / 2;
@@ -414,13 +711,14 @@ export default function MultiverseTimeline() {
   };
 
   const toggleUniverseImmediate = (universeNumber) => {
+    if (isZoomAnimating) return;
     if (activeUniverses.has(universeNumber)) {
       if (activeUniverses.size <= 1) return;
       const next = new Set(activeUniverses);
       next.delete(universeNumber);
       setActiveUniverses(next);
       if (selectedEvent?.universe === universeNumber) {
-        setSelectedEventId(null);
+        applyEventSelection(null);
       }
     } else {
       const next = new Set(activeUniverses);
@@ -430,16 +728,19 @@ export default function MultiverseTimeline() {
   };
 
   const openAllUniversesModal = () => {
+    if (isZoomAnimating) return;
     setDraftUniverses(new Set(activeUniverses));
     setModalConfig({ type: 'all' });
   };
 
   const openRangeModal = (minNum, maxNum) => {
+    if (isZoomAnimating) return;
     setDraftUniverses(new Set(activeUniverses));
     setModalConfig({ type: 'range', min: minNum, max: maxNum });
   };
 
   const closeUniverseModal = () => {
+    if (isZoomAnimating) return;
     setModalConfig(null);
   };
 
@@ -475,7 +776,7 @@ export default function MultiverseTimeline() {
   };
 
   const confirmUniverseSelection = () => {
-    if (draftUniverses.size < 1) return;
+    if (isZoomAnimating || draftUniverses.size < 1) return;
     const committed = new Set(draftUniverses);
     setActiveUniverses(committed);
     if (
@@ -483,7 +784,7 @@ export default function MultiverseTimeline() {
       selectedEvent.universe !== null &&
       !committed.has(selectedEvent.universe)
     ) {
-      setSelectedEventId(null);
+      applyEventSelection(null);
     }
     setModalConfig(null);
   };
@@ -495,7 +796,7 @@ export default function MultiverseTimeline() {
   };
 
   const handleMouseDown = (e) => {
-    if (!canPan) return;
+    if (isZoomAnimating || !canPan) return;
     if (
       e.target.closest('.timeline-dot') ||
       e.target.closest('.event-popover') ||
@@ -545,14 +846,16 @@ export default function MultiverseTimeline() {
   };
 
   const handleCanvasClick = (e) => {
-    if (dragState.current.moved) return;
+    if (isZoomAnimating || dragState.current.moved) return;
     if (
       !e.target.closest('.timeline-dot') &&
       !e.target.closest('.event-popover') &&
       !e.target.closest('.universe-label') &&
       !e.target.closest('.sticky-short-tag')
     ) {
-      setSelectedEventId(null);
+      if (selectedEventId) {
+        applyEventSelection(null);
+      }
     }
   };
 
@@ -566,7 +869,6 @@ export default function MultiverseTimeline() {
     return spreadYByUniverse.get(evt.universe) ?? layout.getUniverseY(evt.universe);
   };
 
-  // Active events resolve to spreadY; disabled events resolve to their dotted gap line Y
   const getArrowY = (evt) => {
     if (evt.universe === null) return layout.originY;
     if (activeUniverses.has(evt.universe)) {
@@ -575,15 +877,12 @@ export default function MultiverseTimeline() {
     return gapYByDisabledUniverse.get(evt.universe);
   };
 
-  const getArrowOpacity = (x1, x2, ctrlX, fromEvt, toEvt) => {
+  const getArrowOpacity = (x1, x2, midX, fromEvt, toEvt) => {
+    const isPost = fromEvt.year > SPLIT_YEAR || toEvt.year > SPLIT_YEAR;
     const op1 = getItemOpacity(x1, fromEvt.year > SPLIT_YEAR, 8);
     const op2 = getItemOpacity(x2, toEvt.year > SPLIT_YEAR, 8);
-    const opArc = getItemOpacity(
-      (Math.min(x1, x2) + ctrlX) / 2,
-      fromEvt.year > SPLIT_YEAR || toEvt.year > SPLIT_YEAR,
-      8
-    );
-    return Math.min(op1, op2, opArc);
+    const opMid = getItemOpacity(midX, isPost, 8);
+    return Math.min(op1, op2, opMid);
   };
 
   const {
@@ -681,7 +980,7 @@ export default function MultiverseTimeline() {
     : null;
 
   return (
-    <div className="multiverse-shell">
+    <div className={`multiverse-shell ${isZoomAnimating ? 'is-animating' : ''}`}>
       <header className="multiverse-header">
         <div className="header-title-group">
           <h1>UCM timeline</h1>
@@ -701,7 +1000,11 @@ export default function MultiverseTimeline() {
 
         <div className="header-right">
           <div className="header-controls">
-            <button type="button" onClick={openAllUniversesModal}>
+            <button
+              type="button"
+              disabled={isZoomAnimating}
+              onClick={openAllUniversesModal}
+            >
               Universes ({activeUniverses.size}/{UNIVERSES.length})
             </button>
           </div>
@@ -721,6 +1024,7 @@ export default function MultiverseTimeline() {
                 <button
                   key={`h-${level}`}
                   type="button"
+                  disabled={isZoomAnimating}
                   aria-pressed={hZoom === level}
                   className={`zoom-btn ${hZoom === level ? 'is-active' : ''}`}
                   onClick={() => handleHorizontalZoomChange(level)}
@@ -743,6 +1047,7 @@ export default function MultiverseTimeline() {
                 <button
                   key={`v-${level}`}
                   type="button"
+                  disabled={isZoomAnimating}
                   aria-pressed={vZoom === level}
                   className={`zoom-btn ${vZoom === level ? 'is-active' : ''}`}
                   onClick={() => handleVerticalZoomChange(level)}
@@ -784,7 +1089,6 @@ export default function MultiverseTimeline() {
             canvasWidth={canvasWidth}
             canvasHeight={canvasHeight}
             isCompactX={isCompactX}
-            isCompactY={isCompactY}
           />
 
           {/* SVG Layer: Timeline lines, fracture curves, transition X, and dotted gaps */}
@@ -809,7 +1113,7 @@ export default function MultiverseTimeline() {
             </defs>
 
             {/* Vertical Year Guide Lines */}
-            {TIMELINE_TICKS.map((tick) => {
+            {renderedTicks.map((tick) => {
               const x = tick.year === SPLIT_YEAR ? splitX : yearToX(tick.year);
               const isSplit = tick.year === SPLIT_YEAR;
               const labelText = isCompactX && isSplit ? '40 AD' : tick.label;
@@ -944,7 +1248,7 @@ export default function MultiverseTimeline() {
           </svg>
 
           {/* Non-tagged Time Labels (left border positioned at exact timestamp X) */}
-          {TIMELINE_TICKS.map((tick) => {
+          {renderedTicks.map((tick) => {
             const x = tick.year === SPLIT_YEAR ? splitX : yearToX(tick.year);
             const isSplit = tick.year === SPLIT_YEAR;
             const labelText = isCompactX && isSplit ? '40 AD' : tick.label;
@@ -970,7 +1274,7 @@ export default function MultiverseTimeline() {
             );
           })}
 
-          {/* Era Component: sits below the starting time row, sticks left & overlapped by next */}
+          {/* Era Component */}
           <Era
             yearToX={yearToX}
             scrollLeft={scrollLeft}
@@ -982,7 +1286,7 @@ export default function MultiverseTimeline() {
             isCompact={isCompactX}
           />
 
-          {/* 40 AD Fracture Univ #8XX Labels (clickable to toggle that timeline) */}
+          {/* 40 AD Fracture Univ #8XX Labels */}
           {UNIVERSES.map((universeNumber) => {
             const isOn = activeUniverses.has(universeNumber);
             const isLocked = isOn && isOnlyOneActive;
@@ -991,7 +1295,7 @@ export default function MultiverseTimeline() {
               <button
                 key={universeNumber}
                 type="button"
-                disabled={isLocked}
+                disabled={isLocked || isZoomAnimating}
                 title={
                   isLocked
                     ? 'At least 1 timeline must stay on'
@@ -1038,7 +1342,7 @@ export default function MultiverseTimeline() {
                   <button
                     key={universeNumber}
                     type="button"
-                    disabled={isLocked}
+                    disabled={isLocked || isZoomAnimating}
                     title={
                       isLocked
                         ? 'At least 1 timeline must stay on'
@@ -1064,6 +1368,7 @@ export default function MultiverseTimeline() {
                   <button
                     key={gap.id}
                     type="button"
+                    disabled={isZoomAnimating}
                     title={
                       isSingle
                         ? `Click to turn Univ #${gap.minNum} on`
@@ -1089,7 +1394,7 @@ export default function MultiverseTimeline() {
             </div>
           </div>
 
-          {/* Interactive Event Dots: group hover lighting, group selection, margin fade */}
+          {/* Interactive Event Dots */}
           {visibleEvents.map((evt) => {
             const x = getEventX(evt);
             const y = getEventY(evt);
@@ -1110,7 +1415,7 @@ export default function MultiverseTimeline() {
                 type="button"
                 aria-label={`${evt.title} (${evt.dateLabel || formatYear(evt.year)})`}
                 aria-expanded={isSelected}
-                tabIndex={isFullyFadedIn ? 0 : -1}
+                tabIndex={isFullyFadedIn && !isZoomAnimating ? 0 : -1}
                 className={`timeline-dot ${isCompactY ? 'is-compact' : ''} ${
                   isHovered ? 'is-hovered' : ''
                 } ${isSelected ? 'is-selected' : ''} ${
@@ -1120,28 +1425,33 @@ export default function MultiverseTimeline() {
                   left: `${x}px`,
                   top: `${y}px`,
                   opacity: dotOpacity,
-                  pointerEvents: isFullyFadedIn ? 'auto' : 'none',
+                  pointerEvents: isFullyFadedIn && !isZoomAnimating ? 'auto' : 'none',
                 }}
                 onMouseEnter={() => {
-                  if (isFullyFadedIn) setHoveredEventId(evt.id);
+                  if (isFullyFadedIn && !isZoomAnimating) setHoveredEventId(evt.id);
                 }}
                 onMouseLeave={() => {
                   setHoveredEventId((prev) => (prev === evt.id ? null : prev));
                 }}
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (!isFullyFadedIn) return;
-                  setSelectedEventId((prev) => {
-                    if (prev === evt.id) return null;
-                    if (selectedGroupId && evt.groupId === selectedGroupId) return null;
-                    return evt.id;
-                  });
+                  if (!isFullyFadedIn || isZoomAnimating) return;
+
+                  const isAlreadySelected =
+                    selectedEventId === evt.id ||
+                    Boolean(selectedGroupId && evt.groupId === selectedGroupId);
+
+                  if (isAlreadySelected) {
+                    applyEventSelection(null);
+                  } else {
+                    applyEventSelection(evt);
+                  }
                 }}
               />
             );
           })}
 
-          {/* Hover Box: above/below for single event; on the right of topmost circle for group */}
+          {/* Hover Box */}
           {popupDisplayEvent && popupProps && (
             <div
               className={`event-popover ${popupProps.sideClass}`}
@@ -1209,8 +1519,9 @@ export default function MultiverseTimeline() {
                 </a>
                 <button
                   type="button"
+                  disabled={isZoomAnimating}
                   className="close-popover-btn"
-                  onClick={() => setSelectedEventId(null)}
+                  onClick={() => applyEventSelection(null)}
                 >
                   Close
                 </button>
@@ -1220,7 +1531,7 @@ export default function MultiverseTimeline() {
         </div>
       </div>
 
-      {/* Universe Selection Modal (All 20 in 5x4 grid, or Range #8XX - #8YY) */}
+      {/* Universe Selection Modal */}
       {modalConfig && (
         <div
           className="universe-modal-backdrop"
