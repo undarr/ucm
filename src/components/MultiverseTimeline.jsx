@@ -590,7 +590,7 @@ export default function MultiverseTimeline() {
       spreadMap.set(topActive, originY);
       activeGap = Math.min(240, (maxY - minY) * 0.48);
     } else {
-      const topSlots = hasTopDisabled ? 0.5 : 0;
+      const topSlots = hasTopDisabled ? (topActiveIndex > 1 && UNIVERSES[0] === '8XX' ? 1 : 0.5) : 0;
       const bottomSlots = hasBottomDisabled ? 0.5 : 0;
       const totalUnits = topSlots + (activeCount - 1) + bottomSlots;
       activeGap = (maxY - minY) / totalUnits;
@@ -605,8 +605,8 @@ export default function MultiverseTimeline() {
     const pushGap = (prefix, gapUniverses, gapY) => {
       // #8XX never groups/merges with #833: always its own gap line
       if (gapUniverses[0] === '8XX' && gapUniverses.length > 1) {
-        pushGap(prefix, ['8XX'], gapY - halfGap * 0.5);
-        pushGap(prefix, gapUniverses.slice(1), gapY + halfGap * 0.5);
+        pushGap(prefix, ['8XX'], gapY - halfGap);
+        pushGap(prefix, gapUniverses.slice(1), gapY);
         return;
       }
       const first = gapUniverses[0];
@@ -677,19 +677,20 @@ export default function MultiverseTimeline() {
     if (actives.length === 0) return baseLineY(u);
     const hasTop = all.indexOf(actives[0]) > 0;
     const hasBottom = all.indexOf(actives[actives.length - 1]) < all.length - 1;
+    const topUnits = hasTop ? (!activeUniverses.has('8XX') && !activeUniverses.has(830) ? 1 : 0.5) : 0;
     const units =
-      (hasTop ? 0.5 : 0) + Math.max(0, actives.length - 1) + (hasBottom ? 0.5 : 0);
+      topUnits + Math.max(0, actives.length - 1) + (hasBottom ? 0.5 : 0);
     const gapPx = units > 0 ? (layout.maxY - layout.minY) / units : 0;
     const activeY = (v) =>
       actives.length === 1
         ? layout.originY
-        : layout.minY + ((hasTop ? 0.5 : 0) + actives.indexOf(v)) * gapPx;
+        : layout.minY + (topUnits + actives.indexOf(v)) * gapPx;
     if (activeUniverses.has(u)) return activeY(u);
     const ui = all.indexOf(u);
     const above = [...actives].reverse().find((v) => all.indexOf(v) < ui);
     const below = actives.find((v) => all.indexOf(v) > ui);
     if (above && below) return (activeY(above) + activeY(below)) / 2;
-    if (below) return activeY(below) - gapPx / 2;
+    if (below) return activeY(below) - (u === '8XX' && !activeUniverses.has(830) ? gapPx : gapPx / 2);
     if (above) return activeY(above) + gapPx / 2;
     return baseLineY(u);
   };
@@ -1275,8 +1276,8 @@ export default function MultiverseTimeline() {
                       const segActive = constituents[segIdx].some((u) =>
                         activeUniverses.has(u)
                       );
-                      if (!segActive && segIdx < 3) return null; // no dashed line after merge
-                      const dashed83X = segIdx === 3 && !activeUniverses.has(830);
+                      if (!segActive && constituents[segIdx][0] !== universeNumber) return null;
+                      const dashed83X = !segActive;
                       const pts = [];
                       for (let x = x0; x <= x1; x += 6) {
                         pts.push(
@@ -1298,7 +1299,7 @@ export default function MultiverseTimeline() {
                                 : 'rgba(182, 255, 0, 0.85)'
                               : 'rgba(182, 255, 0, 0.48)'
                           }
-                          strokeWidth={isCompactY ? 1.7 : 2.2}
+                          strokeWidth={dashed83X ? 1.4 : isCompactY ? 1.7 : 2.2}
                           strokeDasharray={dashed83X ? '2 6' : undefined}
                           strokeLinecap="round"
                         />
