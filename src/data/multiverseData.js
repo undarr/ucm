@@ -1,18 +1,24 @@
-export const START_YEAR = -6942; // 6942 BC
+export const START_YEAR = -7000; // 7000 BC
 export const SPLIT_YEAR = 40; // 40 AD
 export const END_YEAR = 2027.2; // 2027.1
 
 export const UNIVERSE_TOP = 833;
 export const UNIVERSE_BOTTOM = 814;
 
-// Ordered from top (#833) to bottom (#814)
-export const UNIVERSES = Array.from(
-  { length: UNIVERSE_TOP - UNIVERSE_BOTTOM + 1 },
-  (_, index) => UNIVERSE_TOP - index
-);
+// Ordered from top (#8XX, above #833) to bottom (#814)
+export const UNIVERSES = [
+  '8XX',
+  ...Array.from(
+    { length: UNIVERSE_TOP - UNIVERSE_BOTTOM + 1 },
+    (_, index) => UNIVERSE_TOP - index
+  ),
+];
+
+// Order shown in the universe selection modal: #8XX goes first (top-left)
+export const MODAL_UNIVERSES = [...UNIVERSES];
 
 export const TIMELINE_TICKS = [
-  { year: -6942, label: '6942 BC' },
+  { year: -7000, label: '7000 BC' },
   { year: 40, label: '40 AD (Fracture)' },
   { year: 193, label: '193 AD' },
   { year: 1800, label: '1800' },
@@ -82,7 +88,7 @@ export class GroupEvent {
     title = '',
     description = '',
     dateLabel = '',
-    era = '',
+    tags = [],
     url = 'https://undarfly.netlify.app',
     events = [],
     arrows = [],
@@ -92,7 +98,7 @@ export class GroupEvent {
     this.title = title;
     this.description = description;
     this.dateLabel = dateLabel;
-    this.era = era;
+    this.tags = tags;
     this.url = url;
     this.zoom = zoom;
 
@@ -102,7 +108,7 @@ export class GroupEvent {
       groupTitle: evt.groupTitle ?? title,
       groupDescription: evt.groupDescription ?? description,
       dateLabel: evt.dateLabel ?? dateLabel,
-      era: evt.era ?? era,
+      tags: evt.tags ?? tags,
       url: evt.url ?? url,
       zoomtimeid: zoom ? zoom.id : evt.zoomtimeid ?? null,
     }));
@@ -119,12 +125,39 @@ export class GroupEvent {
 // ===========================================================================
 export const GROUP_EVENTS = [
   new GroupEvent({
+    id: 'grp-prime-7000bc',
+    title: 'Prime Timeline 7000–6800 BC',
+    description: '（待填）',
+    dateLabel: '7000–6800 BC',
+    tags: [],
+    zoom: new ZoomTime(-7000, -6800, '7000 BC', '6800 BC'),
+    events: [
+      {
+        id: 'prime-6900bc',
+        year: -6900,
+        universe: null,
+        title: '6900 BC（待填）',
+        description: '（待填）',
+        dateLabel: '6900 BC',
+      },
+      {
+        id: 'prime-6867bc',
+        year: -6867,
+        universe: null,
+        title: '6867 BC（待填）',
+        description: '（待填）',
+        dateLabel: '6867 BC',
+      },
+    ],
+    arrows: [],
+  }),
+  new GroupEvent({
     id: 'grp-193ad-rome',
     title: '五帝之年歷史大分歧',
     description:
       '193 AD 劉馮以劉酒助奈哲爾爭奪羅馬帝位：上線（#82X–#833）成功統一羅馬並大幅推進科技（#831–#833 更改用 +7000 曆法）；下線（#814–#82X）能量不足戰敗滅族，走向真實世界史。',
     dateLabel: '193 AD',
-    era: '第一紀元：創世、維度爆發與羅馬分歧',
+    tags: ['第一紀元：創世、維度爆發與羅馬分歧'],
     zoom: null,
     events: [
       {
@@ -172,7 +205,7 @@ export const GROUP_EVENTS = [
     description:
       'WW1 與劉酒戰爭結束後，20 個香港分歸不同政權：#832–#833 民生皇朝、#82Y–#831 拔萃政府、#82X–#82Y 皇仁（後遇 #826 外星事件）、#814–#823 中國特政區。',
     dateLabel: '1818–1842 (8842)',
-    era: '第二紀元：歐陽西九、劉破崙與二十個「香港」',
+    tags: ['第二紀元：歐陽西九、劉破崙與二十個「香港」'],
     zoom: null,
     events: [
       {
@@ -215,7 +248,7 @@ export const GROUP_EVENTS = [
     description:
       '33U 與 33S 從 #833 穿至 #832（觸發劉之流亡），再逃至 #831 紅港引發 18年831事件；最終 33U 聯同 Fanox (31U) 跳穿 10 級直墜 #821 閑宮與 33T 核武同歸於盡，Fanox 與 Sarit 重建幻宮（21FK）。',
     dateLabel: '2018.8.31',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
+    tags: ['第四紀元：跨宇宙大逃殺與海難交匯'],
     zoom: new ZoomTime(2018.5, 2018.75, '2018.7', '2018.10', 'zt-2018-aug'),
     events: [
       {
@@ -277,7 +310,7 @@ export const GROUP_EVENTS = [
     description:
       '同一時刻於維港海域交匯：#828 Ulfred、Pyrrhus 與 Epsitha 開門墜入海底發生紫色大爆炸致 Epsitha 遇溺身亡；#818 真 Undar 表白失敗與 Zepa 搭船散心目擊紫光三影游上變兩影。',
     dateLabel: '2021.12.9',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
+    tags: ['第四紀元：跨宇宙大逃殺與海難交匯'],
     zoom: new ZoomTime(2021.82, 2021.98, '2021.11', '2021.12', 'zt-2021-dec'),
     events: [
       {
@@ -312,7 +345,7 @@ export const GROUP_EVENTS = [
     description:
       '2023.5.2 真 Undar 誤觸穿梭機由 #818 被傳送至 #817 寒港並從此墮落；Ulfred 順勢在 #818 全面頂替其身份及 Stack Undarflow，並與 Pyrrhus 反面。',
     dateLabel: '2023.5.1 – 5.4',
-    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
+    tags: ['第五紀元：竹篙灣頂包、身份替代與偵探遊戲'],
     zoom: null,
     events: [
       {
@@ -348,7 +381,7 @@ export const GROUP_EVENTS = [
     description:
       '2025.8.6–8.15 高宮大學校政安全處跨宇宙拘捕來自 #829、#828、#821、#818 的 7 名參選人。8.15 裁定 Ulfred 罪成遣返 #818 並沒收 Stack Undarflow 發言權；Tenison 與 Christine 則續囚 #833 監獄。',
     dateLabel: '2025.8.6 – 8.15',
-    era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
+    tags: ['第六紀元：太陽風暴重聯、初選案、預言與墮落起點'],
     zoom: new ZoomTime(2025.34, 2025.68, '2025.5', '2025.9', 'zt-2025-hyp'),
     events: [
       {
@@ -421,7 +454,7 @@ export const GROUP_EVENTS = [
     description:
       '2026.9 政治犯 #33L (Laurie) 與 #33Ls (Lois) 從 #833 高宮成功逃亡，意外穿梭至 #818 並成功找到 Ulfred！',
     dateLabel: '2026.9',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
+    tags: ['第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生'],
     zoom: new ZoomTime(2026.66, 2027.14, '2026.9', '2027.2', 'zt-2026-end'),
     events: [
       {
@@ -456,16 +489,9 @@ export const GROUP_EVENTS = [
     description:
       'Incursion 逼近下，各宇宙科學家於 12.9 緊急定位並撤離各自 Anchor Being：Ulfred 於大美督海中瞬間傳回 #828 治癒劇毒；Christine 從 #833 接回 #829；流落 #817 的黑化原身 Undar 亦被接回 #818。',
     dateLabel: '2026.12.9 (海難五周年)',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
+    tags: ['第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生'],
     zoom: new ZoomTime(2026.66, 2027.14, '2026.9', '2027.2', 'zt-2026-end'),
     events: [
-      {
-        id: 'era7-2026-1209-evac-829',
-        year: 2026.955,
-        universe: 829,
-        title: 'Christine（#829 Anchor Being）獲救返鄉',
-        description: '#829 科學家啟動救援，將 Christine 從 #833 獄中接回 #829。',
-      },
       {
         id: 'era7-2026-1209-evac-828',
         year: 2026.96,
@@ -509,7 +535,7 @@ export const GROUP_EVENTS = [
     description:
       '#831、#832 與 #833 徹底撞擊並合併成單一巨大的「Battleworld（#83X）」！2027年1月各路歸位主角與滯留 #818 的 #33L (Laurie) 正式迎戰終極戰役《Battle of the Wongs》。',
     dateLabel: '2026.12 — 2027.1',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
+    tags: ['第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生'],
     zoom: new ZoomTime(2026.66, 2027.14, '2026.9', '2027.2', 'zt-2026-end'),
     events: [
       {
@@ -559,7 +585,7 @@ export const SINGLE_EVENTS = [
     id: 'era1-6942bc-lau-blood',
     year: -6942,
     dateLabel: '6942 BC',
-    era: '第一紀元：創世、維度爆發與羅馬分歧',
+    tags: ['第一紀元：創世、維度爆發與羅馬分歧'],
     universe: null,
     title: '劉血之始',
     description: '劉氏先祖開啟「劉血、劉汗、劉淚、劉酒」事業。',
@@ -569,7 +595,7 @@ export const SINGLE_EVENTS = [
     id: 'era1-40ad-7th-dim',
     year: 40,
     dateLabel: '40 AD',
-    era: '第一紀元：創世、維度爆發與羅馬分歧',
+    tags: ['第一紀元：創世、維度爆發與羅馬分歧'],
     universe: null,
     title: '第七維度開啟（20個宇宙爆發）',
     description:
@@ -582,7 +608,7 @@ export const SINGLE_EVENTS = [
     id: 'era2-1789-worksheet-rev',
     year: 1789,
     dateLabel: '1500s–1799 (#831曆 8500–8799)',
-    era: '第二紀元：歐陽西九、劉破崙與二十個「香港」',
+    tags: ['第二紀元：歐陽西九、劉破崙與二十個「香港」'],
     universe: 833,
     title: '歐陽西九與工作紙革命',
     description:
@@ -593,7 +619,7 @@ export const SINGLE_EVENTS = [
     id: 'era2-1804-laupoleon-upper',
     year: 1804,
     dateLabel: '1799–1821 (8799–8821)',
-    era: '第二紀元：歐陽西九、劉破崙與二十個「香港」',
+    tags: ['第二紀元：歐陽西九、劉破崙與二十個「香港」'],
     universe: 832,
     title: '劉破崙時代、「四零十學制」與統一歐陽西九',
     description:
@@ -604,7 +630,7 @@ export const SINGLE_EVENTS = [
     id: 'era2-1815-laupoleon-exile',
     year: 1815,
     dateLabel: '1813–1821 (8813–8821)',
-    era: '第二紀元：歐陽西九、劉破崙與二十個「香港」',
+    tags: ['第二紀元：歐陽西九、劉破崙與二十個「香港」'],
     universe: 831,
     title: '劉破崙戰敗、放逐九龍真光與聖保羅',
     description:
@@ -617,7 +643,7 @@ export const SINGLE_EVENTS = [
     id: 'era3-1935-banks',
     year: 1935,
     dateLabel: '1935',
-    era: '第三紀元：現代黎明與核心角色誕生',
+    tags: ['第三紀元：現代黎明與核心角色誕生'],
     universe: 818,
     title: '跨宇宙投行成立',
     description:
@@ -628,7 +654,7 @@ export const SINGLE_EVENTS = [
     id: 'era3-1996-csa-cma',
     year: 1996,
     dateLabel: '1996',
-    era: '第三紀元：現代黎明與核心角色誕生',
+    tags: ['第三紀元：現代黎明與核心角色誕生'],
     universe: 818,
     title: '港大系會成立（CSA / CMA）',
     description: '港大系會成立：#818 CSA／#833 CMA（危機減化學會）。',
@@ -638,7 +664,7 @@ export const SINGLE_EVENTS = [
     id: 'era3-1998-kgc',
     year: 1998,
     dateLabel: '1998 (2006 運入劉酒)',
-    era: '第三紀元：現代黎明與核心角色誕生',
+    tags: ['第三紀元：現代黎明與核心角色誕生'],
     universe: 833,
     title: 'W 創立「強擊師（KGC）」',
     description:
@@ -649,7 +675,7 @@ export const SINGLE_EVENTS = [
     id: 'era3-2003-births',
     year: 2003,
     dateLabel: '2000–2005',
-    era: '第三紀元：現代黎明與核心角色誕生',
+    tags: ['第三紀元：現代黎明與核心角色誕生'],
     universe: 828,
     title: '核心群像陸續誕生',
     description:
@@ -660,7 +686,7 @@ export const SINGLE_EVENTS = [
     id: 'era3-2011-albert-33u',
     year: 2011,
     dateLabel: '2011',
-    era: '第三紀元：現代黎明與核心角色誕生',
+    tags: ['第三紀元：現代黎明與核心角色誕生'],
     universe: 833,
     title: '劉 Albert 登基與 W 決裂',
     description:
@@ -671,7 +697,7 @@ export const SINGLE_EVENTS = [
     id: 'era3-2011-ulfred-0yo',
     year: 2011,
     dateLabel: '2011',
-    era: '第三紀元：現代黎明與核心角色誕生',
+    tags: ['第三紀元：現代黎明與核心角色誕生'],
     universe: 828,
     title: 'Ulfred 歸 0 歲；#818 Undar 8 歲',
     description:
@@ -682,7 +708,7 @@ export const SINGLE_EVENTS = [
     id: 'era3-2016-habit-sandy',
     year: 2016,
     dateLabel: '2014–2017 (延續至 2020)',
-    era: '第三紀元：現代黎明與核心角色誕生',
+    tags: ['第三紀元：現代黎明與核心角色誕生'],
     universe: 828,
     title: '〈習慣〉：Ulfred 與周梓允（Sandy）',
     description:
@@ -693,7 +719,7 @@ export const SINGLE_EVENTS = [
     id: 'era3-2016-benderlex',
     year: 2016,
     dateLabel: '2016 – 2017.5',
-    era: '第三紀元：現代黎明與核心角色誕生',
+    tags: ['第三紀元：現代黎明與核心角色誕生'],
     universe: 818,
     title: 'Benderlex Production 與惡搞課本',
     description:
@@ -704,7 +730,7 @@ export const SINGLE_EVENTS = [
     id: 'era3-2016-819-four-ships',
     year: 2016,
     dateLabel: '2016 起',
-    era: '第三紀元：現代黎明與核心角色誕生',
+    tags: ['第三紀元：現代黎明與核心角色誕生'],
     universe: 819,
     title: '「十年青春四大沉船」起點',
     description:
@@ -715,7 +741,7 @@ export const SINGLE_EVENTS = [
     id: 'era3-2016-kk-club',
     year: 2016,
     dateLabel: '2016',
-    era: '第三紀元：現代黎明與核心角色誕生',
+    tags: ['第三紀元：現代黎明與核心角色誕生'],
     universe: 833,
     title: 'KK社創立',
     description: 'Blade Ip (B) 與 Sarit Chow (S) 於高宮創立 KK社。',
@@ -727,7 +753,7 @@ export const SINGLE_EVENTS = [
     id: 'era4-2018-07-coup',
     year: 2018.55,
     dateLabel: '2018.7 – 8.30',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
+    tags: ['第四紀元：跨宇宙大逃殺與海難交匯'],
     universe: 833,
     zoomtimeid: 'zt-2018-aug',
     title: '推翻劉朝與 KK社內訌',
@@ -739,7 +765,7 @@ export const SINGLE_EVENTS = [
     id: 'era4-2020-06-31r',
     year: 2020.42,
     dateLabel: '2018.9 – 2020.6',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
+    tags: ['第四紀元：跨宇宙大逃殺與海難交匯'],
     universe: 831,
     title: '33R 騎劫拔萃政府與 HKU Marvel 聯防',
     description:
@@ -750,7 +776,7 @@ export const SINGLE_EVENTS = [
     id: 'era4-2020-07-am',
     year: 2020.5,
     dateLabel: '2020.7.1',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
+    tags: ['第四紀元：跨宇宙大逃殺與海難交匯'],
     universe: 833,
     title: 'AM 晨戰（晨曦之戰1）與歐陽西九 WW1',
     description:
@@ -761,7 +787,7 @@ export const SINGLE_EVENTS = [
     id: 'era4-2020-10-gsk',
     year: 2020.82,
     dateLabel: '2020.10 – 11',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
+    tags: ['第四紀元：跨宇宙大逃殺與海難交匯'],
     universe: 831,
     title: '刺殺張師傅與誘騙 Daniel 入 GSK',
     description: '31R 與內奸 H 刺殺張師傅、囚 K 與 P，並誘騙 Daniel (D) 加入 GSK。',
@@ -771,7 +797,7 @@ export const SINGLE_EVENTS = [
     id: 'era4-2020-11-apark2-christine',
     year: 2020.88,
     dateLabel: '2020.11',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
+    tags: ['第四紀元：跨宇宙大逃殺與海難交匯'],
     universe: 829,
     title: 'APark 2 意外：Christine 墜入 #817 寒港',
     description:
@@ -782,7 +808,7 @@ export const SINGLE_EVENTS = [
     id: 'era4-2021-02-karate',
     year: 2021.18,
     dateLabel: '2021.2 – 10',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
+    tags: ['第四紀元：跨宇宙大逃殺與海難交匯'],
     universe: 831,
     title: '空手道保衛戰（DVA之島支線）',
     description:
@@ -793,7 +819,7 @@ export const SINGLE_EVENTS = [
     id: 'era4-2021-09-epsitha-machine',
     year: 2021.7,
     dateLabel: '2021.9',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
+    tags: ['第四紀元：跨宇宙大逃殺與海難交匯'],
     universe: 828,
     title: 'Ulfred 遇見 Epsitha 與研發穿梭機',
     description:
@@ -804,7 +830,7 @@ export const SINGLE_EVENTS = [
     id: 'era4-2021-09-undar-hku',
     year: 2021.7,
     dateLabel: '2021.9',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
+    tags: ['第四紀元：跨宇宙大逃殺與海難交匯'],
     universe: 818,
     title: '真 Undar 入讀港大與追逐 Mandy',
     description:
@@ -815,7 +841,7 @@ export const SINGLE_EVENTS = [
     id: 'era4-2021-11-purple-door',
     year: 2021.84,
     dateLabel: '2021.11',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
+    tags: ['第四紀元：跨宇宙大逃殺與海難交匯'],
     universe: 818,
     zoomtimeid: 'zt-2021-dec',
     title: '香港仔海傍紫色門目擊',
@@ -827,7 +853,7 @@ export const SINGLE_EVENTS = [
     id: 'era4-2021-11-apark2-ar',
     year: 2021.86,
     dateLabel: '2021.11',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
+    tags: ['第四紀元：跨宇宙大逃殺與海難交匯'],
     universe: 829,
     zoomtimeid: 'zt-2021-dec',
     title: 'APark2 AR配對力：Tenison 與 Manison 赴 #833',
@@ -839,7 +865,7 @@ export const SINGLE_EVENTS = [
     id: 'era4-2021-1207-bracelet',
     year: 2021.91,
     dateLabel: '2021.12.7',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
+    tags: ['第四紀元：跨宇宙大逃殺與海難交匯'],
     universe: 828,
     zoomtimeid: 'zt-2021-dec',
     title: 'ENGG1330 編程能量手鍊表白',
@@ -850,7 +876,7 @@ export const SINGLE_EVENTS = [
     id: 'era4-2021-1208-ferry-crash',
     year: 2021.93,
     dateLabel: '2021.12.8 4:30pm',
-    era: '第四紀元：跨宇宙大逃殺與海難交匯',
+    tags: ['第四紀元：跨宇宙大逃殺與海難交匯'],
     universe: 818,
     zoomtimeid: 'zt-2021-dec',
     title: '渡輪自駕遊沉船與 Pilot 傷腳',
@@ -864,7 +890,7 @@ export const SINGLE_EVENTS = [
     id: 'era5-2022-0205-pennybay',
     year: 2022.1,
     dateLabel: '2022.2.5 (年初五)',
-    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
+    tags: ['第五紀元：竹篙灣頂包、身份替代與偵探遊戲'],
     universe: 818,
     title: '竹篙灣四級火與 Pyrrhus 頂包',
     description:
@@ -875,7 +901,7 @@ export const SINGLE_EVENTS = [
     id: 'era5-2022-03-abi-drug',
     year: 2022.25,
     dateLabel: '2022.3 – 9月',
-    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
+    tags: ['第五紀元：竹篙灣頂包、身份替代與偵探遊戲'],
     universe: 831,
     title: 'GSK 二攻失敗與研發洗腦藥',
     description:
@@ -886,7 +912,7 @@ export const SINGLE_EVENTS = [
     id: 'era5-2022-06-alexia-tour',
     year: 2022.48,
     dateLabel: '2022.6 – 7月',
-    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
+    tags: ['第五紀元：竹篙灣頂包、身份替代與偵探遊戲'],
     universe: 833,
     title: 'Alexia 外交事件與囚禁 L、D',
     description:
@@ -897,7 +923,7 @@ export const SINGLE_EVENTS = [
     id: 'era5-2022-0721-tenison',
     year: 2022.55,
     dateLabel: '2022.7.21 (721事件)',
-    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
+    tags: ['第五紀元：竹篙灣頂包、身份替代與偵探遊戲'],
     universe: 832,
     title: '721事件｜鄭之逃亡',
     description: '#829 Tenison（鄭頑德）從 #833 逃亡並穿梭至 #832 洪港。',
@@ -907,7 +933,7 @@ export const SINGLE_EVENTS = [
     id: 'era5-2022-09-stack-undarflow',
     year: 2022.7,
     dateLabel: '2022.9',
-    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
+    tags: ['第五紀元：竹篙灣頂包、身份替代與偵探遊戲'],
     universe: 818,
     title: 'Stack Undarflow 創立',
     description:
@@ -918,7 +944,7 @@ export const SINGLE_EVENTS = [
     id: 'era5-2023-04-pyrrhus-moveon',
     year: 2023.24,
     dateLabel: '2023.4',
-    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
+    tags: ['第五紀元：竹篙灣頂包、身份替代與偵探遊戲'],
     universe: 818,
     title: 'Pyrrhus 決定留在 #818 不回家',
     description: 'Pyrrhus 在 #818 拍拖，決定 move on 不回 #828。',
@@ -928,7 +954,7 @@ export const SINGLE_EVENTS = [
     id: 'era5-2023-06-ldr',
     year: 2023.46,
     dateLabel: '2023.6 – 7月',
-    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
+    tags: ['第五紀元：竹篙灣頂包、身份替代與偵探遊戲'],
     universe: 817,
     title: 'Ulfred 跨宇宙聯繫 Christine',
     description:
@@ -939,7 +965,7 @@ export const SINGLE_EVENTS = [
     id: 'era5-2023-10-tenacious',
     year: 2023.78,
     dateLabel: '2023.10',
-    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
+    tags: ['第五紀元：竹篙灣頂包、身份替代與偵探遊戲'],
     universe: 818,
     title: 'CSA Tenacious 內閣成立',
     description:
@@ -950,7 +976,7 @@ export const SINGLE_EVENTS = [
     id: 'era5-2023-1209-glisson',
     year: 2023.95,
     dateLabel: '2023.12.9 (12.11 U報)',
-    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
+    tags: ['第五紀元：竹篙灣頂包、身份替代與偵探遊戲'],
     universe: 818,
     title: 'Glisson 跳海案與 Phase 1.0 結束',
     description:
@@ -961,7 +987,7 @@ export const SINGLE_EVENTS = [
     id: 'era5-2024-01-waterloo',
     year: 2024.06,
     dateLabel: '2024.1',
-    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
+    tags: ['第五紀元：竹篙灣頂包、身份替代與偵探遊戲'],
     universe: 818,
     title: '絕望分手與籌備 Phase 2.0',
     description:
@@ -972,7 +998,7 @@ export const SINGLE_EVENTS = [
     id: 'era5-2024-0510-solar-storm',
     year: 2024.36,
     dateLabel: '2024.5.10',
-    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
+    tags: ['第五紀元：竹篙灣頂包、身份替代與偵探遊戲'],
     universe: 818,
     title: '太陽風暴奇蹟',
     description:
@@ -983,7 +1009,7 @@ export const SINGLE_EVENTS = [
     id: 'era5-2024-0803-detective',
     year: 2024.6,
     dateLabel: '2024.8.3',
-    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
+    tags: ['第五紀元：竹篙灣頂包、身份替代與偵探遊戲'],
     universe: 818,
     title: '《U記》偵探遊戲與 IG 公開身份',
     description:
@@ -994,7 +1020,7 @@ export const SINGLE_EVENTS = [
     id: 'era5-2024-10-ww1-end',
     year: 2024.78,
     dateLabel: '2024.10',
-    era: '第五紀元：竹篙灣頂包、身份替代與偵探遊戲',
+    tags: ['第五紀元：竹篙灣頂包、身份替代與偵探遊戲'],
     universe: 831,
     title: 'WW1 結束：33R 擊敗男拔',
     description: '歷時 4 年 3 個月 WW1 結束，33R 擊敗歐陽西九男拔。',
@@ -1006,7 +1032,7 @@ export const SINGLE_EVENTS = [
     id: 'era6-2025-01-wk1',
     year: 2025.04,
     dateLabel: '2025.1',
-    era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
+    tags: ['第六紀元：太陽風暴重聯、初選案、預言與墮落起點'],
     universe: 831,
     title: '紅港改名「黃港（WK1）」',
     description:
@@ -1017,7 +1043,7 @@ export const SINGLE_EVENTS = [
     id: 'era6-2025-02-tenison-reconnect',
     year: 2025.12,
     dateLabel: '2025.2 – 7月',
-    era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
+    tags: ['第六紀元：太陽風暴重聯、初選案、預言與墮落起點'],
     universe: 832,
     title: 'Tenison 太陽風暴跨界聯繫與洗腦劑暗線',
     description:
@@ -1028,7 +1054,7 @@ export const SINGLE_EVENTS = [
     id: 'era6-2025-0510-reunion',
     year: 2025.36,
     dateLabel: '2025.5.10 22:14',
-    era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
+    tags: ['第六紀元：太陽風暴重聯、初選案、預言與墮落起點'],
     universe: 818,
     zoomtimeid: 'zt-2025-hyp',
     title: '儲滿一年能量重連 Christine',
@@ -1040,7 +1066,7 @@ export const SINGLE_EVENTS = [
     id: 'era6-2025-0609-hypalexia',
     year: 2025.47,
     dateLabel: '2025.6.9 – 7月底',
-    era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
+    tags: ['第六紀元：太陽風暴重聯、初選案、預言與墮落起點'],
     universe: 818,
     zoomtimeid: 'zt-2025-hyp',
     title: '組建特別莊 HYPalexia 參選 #833 初選',
@@ -1052,7 +1078,7 @@ export const SINGLE_EVENTS = [
     id: 'era6-2025-09-munsang-teacher',
     year: 2025.7,
     dateLabel: '2025.9',
-    era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
+    tags: ['第六紀元：太陽風暴重聯、初選案、預言與墮落起點'],
     universe: 818,
     title: '入職民生書院任教',
     description:
@@ -1063,7 +1089,7 @@ export const SINGLE_EVENTS = [
     id: 'era6-2025-10-prophecy',
     year: 2025.79,
     dateLabel: '2025.10.1 – 10.26',
-    era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
+    tags: ['第六紀元：太陽風暴重聯、初選案、預言與墮落起點'],
     universe: 828,
     title: '《出軌的預言》',
     description:
@@ -1074,7 +1100,7 @@ export const SINGLE_EVENTS = [
     id: 'era6-2025-11-fired',
     year: 2025.85,
     dateLabel: '2025.11月初',
-    era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
+    tags: ['第六紀元：太陽風暴重聯、初選案、預言與墮落起點'],
     universe: 818,
     title: '遭民生書院解僱並研究基督教',
     description:
@@ -1085,7 +1111,7 @@ export const SINGLE_EVENTS = [
     id: 'era6-2025-1225-cheap-grace',
     year: 2025.98,
     dateLabel: '2025.12.25',
-    era: '第六紀元：太陽風暴重聯、初選案、預言與墮落起點',
+    tags: ['第六紀元：太陽風暴重聯、初選案、預言與墮落起點'],
     universe: 818,
     title: '「廉價恩典」誤導與煙賭墮落',
     description:
@@ -1098,7 +1124,7 @@ export const SINGLE_EVENTS = [
     id: 'era7-2026-02-esquare',
     year: 2026.12,
     dateLabel: '2026.2',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
+    tags: ['第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生'],
     universe: 831,
     title: '空手道團隊進駐 ESquare 遭抹黑',
     description: '空手道團隊進駐 ESquare，遭 33R 於黃大評論區起底抹黑。',
@@ -1108,7 +1134,7 @@ export const SINGLE_EVENTS = [
     id: 'era7-2026-03-singer-church',
     year: 2026.2,
     dateLabel: '2026.3',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
+    tags: ['第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生'],
     universe: 818,
     title: '香港辛格堂門徒訓練與戒煙',
     description:
@@ -1119,7 +1145,7 @@ export const SINGLE_EVENTS = [
     id: 'era7-2026-06-ww2',
     year: 2026.45,
     dateLabel: '2026.6',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
+    tags: ['第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生'],
     universe: 832,
     title: '《晨曦之戰2》（WW2）爆發',
     description:
@@ -1130,7 +1156,7 @@ export const SINGLE_EVENTS = [
     id: 'era7-2026-08-art-school',
     year: 2026.66,
     dateLabel: '2026.8月底 (9月履新)',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
+    tags: ['第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生'],
     universe: 818,
     zoomtimeid: 'zt-2026-end',
     title: '獲聘西幻美算中學數學科教席',
@@ -1141,7 +1167,7 @@ export const SINGLE_EVENTS = [
     id: 'era7-2026-10-lewis-resentment',
     year: 2026.77,
     dateLabel: '2026.10 (10.26 #828 預言2)',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
+    tags: ['第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生'],
     universe: 818,
     zoomtimeid: 'zt-2026-end',
     title: '弟兄勸諫、Lewis 怨恨與《出軌的預言2》',
@@ -1150,22 +1176,10 @@ export const SINGLE_EVENTS = [
     url: 'https://undarfly.netlify.app',
   },
   {
-    id: 'era7-2026-11-incursion',
-    year: 2026.84,
-    dateLabel: '2026.11',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
-    universe: 833,
-    zoomtimeid: 'zt-2026-end',
-    title: '#832 + #833 Incursion（對撞事件）爆發',
-    description:
-      '#832 與 #833 正式爆發 Incursion 對撞並向 #831 撞擊崩塌，衝擊波逼近 #829 與 #828。',
-    url: 'https://undarfly.netlify.app',
-  },
-  {
     id: 'era7-2026-11-poisoning',
     year: 2026.87,
     dateLabel: '2026.11月初 – 11.11',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
+    tags: ['第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生'],
     universe: 818,
     zoomtimeid: 'zt-2026-end',
     title: 'Lewis 毒殺陰謀與課室掌摑案',
@@ -1177,7 +1191,7 @@ export const SINGLE_EVENTS = [
     id: 'era7-2026-11-apology',
     year: 2026.91,
     dateLabel: '2026.11.18 – 11.30',
-    era: '第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生',
+    tags: ['第七紀元：毒殺、宇宙對撞、投海與「Battleworld」誕生'],
     universe: 818,
     zoomtimeid: 'zt-2026-end',
     title: '改列企圖謀殺與《道歉聲明》絕筆',

@@ -4,7 +4,7 @@ export const TIMELINE_ERAS = [
   {
     id: 'ancient',
     name: 'Ancient',
-    startYear: -6942,
+    startYear: -7000,
   },
   {
     id: 'the-lau',

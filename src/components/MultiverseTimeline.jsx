@@ -7,15 +7,13 @@ import {
   TIMELINE_ARROWS,
   TIMELINE_EVENTS,
   TIMELINE_TICKS,
+  MODAL_UNIVERSES,
   UNIVERSES,
-  UNIVERSE_BOTTOM,
-  UNIVERSE_TOP,
   ZOOM_TIMES,
 } from '../data/multiverseData';
 import Arrow from './Arrow';
 import Era from './Era';
 
-const ZOOM_LEVELS = [1, 2, 4];
 
 // Left margin sits slightly to the left of the sticky tags (26px)
 const LEFT_MARGIN = 16;
@@ -24,8 +22,12 @@ const RIGHT_MARGIN = 24;
 const FADE_WIDTH = 44;
 const POPUP_WIDTH = 270;
 
-const ZOOM_TIME_TARGET_SHARE = 0.2; // Expanded zoomtime segment takes 20% of timeline width
+const ZOOM_TIME_TARGET_VIEWPORT_SHARE = 0.3; // Expanded zoomtime segment takes 30% of viewport width
 const ZOOM_TIME_DURATION_MS = 500; // 0.5s smooth animation
+
+// #833+#832 merge 2026-10-01, +#831 2026-11-01, +#830 2026-12-01 into #83X (forever)
+const MERGE_DATES = [2026 + 9 / 12, 2026 + 10 / 12, 2026 + 11 / 12];
+const MERGE_UNIVERSES = [833, 832, 831, 830];
 
 function formatYear(year) {
   return year < 0 ? `${Math.abs(year)} BC` : `${year} AD`;
@@ -47,90 +49,96 @@ function easeInOutCubic(t) {
 }
 
 /**
- * Compute piecewise warp helpers for active/animating zoomtime windows.
- * Each window expands its post-40AD ratio span so that at progress=1 it takes
- * ZOOM_TIME_TARGET_SHARE (20%) of the post-transition width.
+ * Piecewise warp for active/animating zoomtime windows.
+ * At progress=1 a window takes ZOOM_TIME_TARGET_VIEWPORT_SHARE (30%) of the
+ * viewport width; the remaining timeline shrinks proportionally so the total
+ * canvas width stays at the exact horizontal zoom ratio (4x is 4x).
  */
-function buildZoomTimeWarp(zoomProgressMap) {
-  const activeSegments = [];
+function buildZoomTimeWarp(zoomProgressMap, targetSegmentPx, basePostSpanPx) {
+  const targetShare = Math.min(0.9, targetSegmentPx / basePostSpanPx);
+  const segments = [];
   zoomProgressMap.forEach((progress, id) => {
     if (progress <= 0.0001) return;
     const zt = ZOOM_TIMES[id];
     if (!zt || zt.zoomto <= zt.zoomfrom) return;
-
     const rFrom = postYearToRatio(zt.zoomfrom);
     const rTo = postYearToRatio(zt.zoomto);
     const baseLen = rTo - rFrom;
     if (baseLen <= 0.0001) return;
-
-    const maxExtra =
-      baseLen >= ZOOM_TIME_TARGET_SHARE
-        ? 0
-        : (ZOOM_TIME_TARGET_SHARE - baseLen) / (1 - ZOOM_TIME_TARGET_SHARE);
-
-    if (maxExtra > 0) {
-      activeSegments.push({
-        rFrom,
-        rTo,
-        baseLen,
-        extra: progress * maxExtra,
-      });
-    }
+    segments.push({
+      rFrom,
+      rTo,
+      baseLen,
+      share: baseLen + progress * (targetShare - baseLen),
+    });
   });
 
-  if (activeSegments.length === 0) {
-    return {
-      totalScale: 1,
-      warpRatio: (r) => r,
-      unwarpRatio: (u) => u,
-    };
+  if (segments.length === 0) {
+    return { totalScale: 1, warpRatio: (r) => r, unwarpRatio: (u) => u };
+  }
+  segments.sort((a, b) => a.rFrom - b.rFrom);
+
+  const segBaseTotal = segments.reduce((sum, seg) => sum + seg.baseLen, 0);
+  const segShareTotal = segments.reduce((sum, seg) => sum + seg.share, 0);
+  const restScale = (1 - segShareTotal) / Math.max(1e-9, 1 - segBaseTotal);
+
+  // Breakpoints in ratio space and their warped positions
+  const breakpoints = [0];
+  segments.forEach((seg) => breakpoints.push(seg.rFrom, seg.rTo));
+  breakpoints.push(1);
+  const mapped = [0];
+  for (let i = 1; i < breakpoints.length; i += 1) {
+    const r0 = breakpoints[i - 1];
+    const r1 = breakpoints[i];
+    const seg = segments.find((sg) => r0 >= sg.rFrom && r1 <= sg.rTo);
+    const scale = seg ? seg.share / seg.baseLen : restScale;
+    mapped.push(mapped[i - 1] + (r1 - r0) * scale);
   }
 
-  let totalExtra = 0;
-  activeSegments.forEach((seg) => {
-    totalExtra += seg.extra;
-  });
-  const totalScale = 1 + totalExtra;
-
-  const evalRawExpanded = (r) => {
-    let val = r;
-    for (let i = 0; i < activeSegments.length; i += 1) {
-      const seg = activeSegments[i];
-      if (r > seg.rFrom) {
-        const t = Math.min(1, (r - seg.rFrom) / seg.baseLen);
-        val += seg.extra * t;
+  const warpRatio = (r) => {
+    const clamped = clamp01(r);
+    for (let i = 0; i < breakpoints.length - 1; i += 1) {
+      if (clamped >= breakpoints[i] && clamped <= breakpoints[i + 1]) {
+        const span = breakpoints[i + 1] - breakpoints[i];
+        if (span <= 1e-9) return mapped[i];
+        const t = (clamped - breakpoints[i]) / span;
+        return mapped[i] + t * (mapped[i + 1] - mapped[i]);
       }
     }
-    return val;
+    return 1;
   };
 
-  // Precompute sorted breakpoints for exact inversion (for tracked year label)
-  const bpSet = new Set([0, 1]);
-  activeSegments.forEach((seg) => {
-    bpSet.add(seg.rFrom);
-    bpSet.add(seg.rTo);
-  });
-  const breakpoints = Array.from(bpSet).sort((a, b) => a - b);
-  const mappedBreakpoints = breakpoints.map((r) => evalRawExpanded(r) / totalScale);
-
-  const warpRatio = (r) => evalRawExpanded(clamp01(r)) / totalScale;
-
   const unwarpRatio = (u) => {
-    const clampedU = clamp01(u);
-    for (let i = 0; i < mappedBreakpoints.length - 1; i += 1) {
-      const u0 = mappedBreakpoints[i];
-      const u1 = mappedBreakpoints[i + 1];
-      if (clampedU >= u0 && clampedU <= u1) {
-        const span = u1 - u0;
+    const clamped = clamp01(u);
+    for (let i = 0; i < mapped.length - 1; i += 1) {
+      if (clamped >= mapped[i] && clamped <= mapped[i + 1]) {
+        const span = mapped[i + 1] - mapped[i];
         if (span <= 1e-9) return breakpoints[i];
-        const t = (clampedU - u0) / span;
+        const t = (clamped - mapped[i]) / span;
         return breakpoints[i] + t * (breakpoints[i + 1] - breakpoints[i]);
       }
     }
     return 1;
   };
 
-  return { totalScale, warpRatio, unwarpRatio };
+  return { totalScale: 1, warpRatio, unwarpRatio };
+}
+
+function computeBasePostSpan(viewportWidth, hZoom) {
+  const baseWidth = Math.max(720, viewportWidth);
+  const unexpandedCanvasWidth = hZoom === 1 ? viewportWidth : baseWidth * hZoom;
+  const startX = Math.min(90, Math.max(64, Math.round(unexpandedCanvasWidth * 0.045)));
+  const primeSpan = Math.min(180, Math.max(88, Math.round(unexpandedCanvasWidth * 0.055)));
+  const splitX = startX + primeSpan;
+  const branchCurveWidth = Math.max(52, Math.round(unexpandedCanvasWidth * 0.036));
+  const branchEndX = splitX + branchCurveWidth;
+  const fractureLabelSpace = hZoom === 1 ? 82 : 96;
+  const transitionStartX = branchEndX + fractureLabelSpace;
+  const transitionWidth = Math.max(36, Math.round(unexpandedCanvasWidth * 0.025));
+  const transitionEndX = transitionStartX + transitionWidth;
+  const postStartX = transitionEndX + (hZoom === 1 ? 118 : 148);
+  const rightPad = hZoom === 1 ? 115 : RIGHT_MARGIN + FADE_WIDTH + 8;
+  return Math.max(240, unexpandedCanvasWidth - rightPad - postStartX);
 }
 
 export default function MultiverseTimeline() {
@@ -149,6 +157,7 @@ export default function MultiverseTimeline() {
 
   // Universe selection modal state
   const [modalConfig, setModalConfig] = useState(null);
+  const [isZoomModalOpen, setIsZoomModalOpen] = useState(false);
   const [draftUniverses, setDraftUniverses] = useState(() => new Set(UNIVERSES));
 
   // Concurrent zoomtime animation state
@@ -203,8 +212,13 @@ export default function MultiverseTimeline() {
   );
 
   const zoomWarp = useMemo(
-    () => buildZoomTimeWarp(zoomProgressMap),
-    [zoomProgressMap]
+    () =>
+      buildZoomTimeWarp(
+        zoomProgressMap,
+        viewportSize.width * ZOOM_TIME_TARGET_VIEWPORT_SHARE,
+        computeBasePostSpan(viewportSize.width, hZoom)
+      ),
+    [zoomProgressMap, viewportSize.width, hZoom]
   );
 
   const renderedTicks = useMemo(() => {
@@ -254,10 +268,29 @@ export default function MultiverseTimeline() {
     const unexpandedCanvasWidth = hZoom === 1 ? viewportSize.width : baseWidth * hZoom;
 
     const startX = Math.min(90, Math.max(64, Math.round(unexpandedCanvasWidth * 0.045)));
-    const primeSpan = Math.min(
+    const basePrimeSpan = Math.min(
       180,
       Math.max(88, Math.round(unexpandedCanvasWidth * 0.055))
     );
+
+    // Prime-timeline zoomtime (segment before SPLIT_YEAR): segment expands to
+    // 30% of viewport width, the rest of the timeline shrinks by the same
+    // amount so total canvas width stays at the exact horizontal zoom ratio.
+    let primeExtra = 0;
+    let primeSegPx = 0;
+    let primeSegRatio = 0;
+    zoomProgressMap.forEach((progress, id) => {
+      const zt = ZOOM_TIMES[id];
+      if (!zt || zt.zoomto > SPLIT_YEAR || progress <= 0) return;
+      primeSegRatio =
+        (zt.zoomto - zt.zoomfrom) / (SPLIT_YEAR - START_YEAR);
+      const baseSegPx = basePrimeSpan * primeSegRatio;
+      const targetSegPx =
+        viewportSize.width * ZOOM_TIME_TARGET_VIEWPORT_SHARE;
+      primeSegPx = baseSegPx + progress * (targetSegPx - baseSegPx);
+      primeExtra = primeSegPx - baseSegPx;
+    });
+    const primeSpan = basePrimeSpan + primeExtra;
     const splitX = startX + primeSpan;
 
     const branchCurveWidth = Math.max(52, Math.round(unexpandedCanvasWidth * 0.036));
@@ -270,18 +303,27 @@ export default function MultiverseTimeline() {
     const postStartX = transitionEndX + (hZoom === 1 ? 118 : 148);
 
     const rightPad = hZoom === 1 ? 115 : RIGHT_MARGIN + FADE_WIDTH + 8;
-    const basePostSpan = Math.max(240, unexpandedCanvasWidth - rightPad - postStartX);
+    const basePostSpan = Math.max(
+      240,
+      unexpandedCanvasWidth - rightPad - (postStartX - primeExtra)
+    );
 
-    // At 1x zoom, keep canvasWidth fitted to screen (no horizontal scrolling needed);
-    // At 2x/4x, expand the post-transition span by warp.totalScale.
-    const postSpan = hZoom === 1 ? basePostSpan : basePostSpan * warp.totalScale;
+    // Post span shrinks by the prime expansion; total width is unchanged.
+    const postSpan = Math.max(120, basePostSpan - primeExtra);
     const endX = postStartX + postSpan;
-    const canvasWidth = hZoom === 1 ? viewportSize.width : endX + rightPad;
+    const canvasWidth = endX + rightPad;
 
     const yearToX = (year) => {
       if (year <= SPLIT_YEAR) {
         const ratio = (year - START_YEAR) / (SPLIT_YEAR - START_YEAR);
-        return startX + ratio * (splitX - startX);
+        if (primeExtra > 0 && primeSegRatio > 0) {
+          if (ratio <= primeSegRatio) {
+            return startX + (ratio / primeSegRatio) * primeSegPx;
+          }
+          const restRatio = (ratio - primeSegRatio) / (1 - primeSegRatio);
+          return startX + primeSegPx + restRatio * (primeSpan - primeSegPx);
+        }
+        return startX + ratio * primeSpan;
       }
       const warped = warp.warpRatio(postYearToRatio(year));
       return postStartX + warped * postSpan;
@@ -308,7 +350,7 @@ export default function MultiverseTimeline() {
     const originY = (minY + maxY) / 2;
 
     const getUniverseY = (universeNumber) => {
-      const index = UNIVERSE_TOP - universeNumber;
+      const index = UNIVERSES.indexOf(universeNumber);
       return minY + index * rowGap;
     };
 
@@ -346,7 +388,7 @@ export default function MultiverseTimeline() {
   useLayoutEffect(() => {
     const anchor = scrollAnchorRef.current;
     const container = scrollContainerRef.current;
-    if (!anchor || !container || hZoom === 1) return;
+    if (!anchor || !container) return;
 
     const newWorldX = layout.yearToX(anchor.year);
     const maxScroll = Math.max(0, layout.canvasWidth - container.clientWidth);
@@ -367,7 +409,7 @@ export default function MultiverseTimeline() {
     const container = scrollContainerRef.current;
     if (!container) return;
 
-    if (hZoom === 1) {
+    if (hZoom === 1 && layout.canvasWidth <= container.clientWidth) {
       container.scrollLeft = 0;
       setScrollLeft(0);
       hAnchorRatioRef.current = null;
@@ -409,7 +451,7 @@ export default function MultiverseTimeline() {
     activeZoomTimeIdRef.current = nextZoomTimeId;
 
     const container = scrollContainerRef.current;
-    if (container && anchorYear != null && hZoom > 1) {
+    if (container && anchorYear != null) {
       const currentX = layout.yearToX(anchorYear);
       scrollAnchorRef.current = {
         year: anchorYear,
@@ -538,8 +580,10 @@ export default function MultiverseTimeline() {
 
     const topActive = visibleUniverses[0];
     const bottomActive = visibleUniverses[activeCount - 1];
-    const hasTopDisabled = topActive < UNIVERSE_TOP;
-    const hasBottomDisabled = bottomActive > UNIVERSE_BOTTOM;
+    const topActiveIndex = UNIVERSES.indexOf(topActive);
+    const bottomActiveIndex = UNIVERSES.indexOf(bottomActive);
+    const hasTopDisabled = topActiveIndex > 0;
+    const hasBottomDisabled = bottomActiveIndex < UNIVERSES.length - 1;
 
     let activeGap;
     if (activeCount === 1) {
@@ -558,38 +602,47 @@ export default function MultiverseTimeline() {
 
     const halfGap = activeGap * 0.5;
 
-    const pushGap = (prefix, minNum, maxNum, gapY) => {
-      const tag = minNum === maxNum ? `#${minNum}` : `#${minNum} - #${maxNum}`;
+    const pushGap = (prefix, gapUniverses, gapY) => {
+      // #8XX never groups/merges with #833: always its own gap line
+      if (gapUniverses[0] === '8XX' && gapUniverses.length > 1) {
+        pushGap(prefix, ['8XX'], gapY - halfGap * 0.5);
+        pushGap(prefix, gapUniverses.slice(1), gapY + halfGap * 0.5);
+        return;
+      }
+      const first = gapUniverses[0];
+      const last = gapUniverses[gapUniverses.length - 1];
+      // smaller number first, e.g. #820 - #830
+      const tag = first === last ? `#${first}` : `#${last} - #${first}`;
       gaps.push({
-        id: `gap-${prefix}-${minNum}-${maxNum}`,
+        id: `gap-${prefix}-${first}-${last}`,
         y: gapY,
         tag,
-        minNum,
-        maxNum,
+        minNum: last,
+        maxNum: first,
+        universes: gapUniverses,
       });
-      for (let u = minNum; u <= maxNum; u += 1) {
-        disabledTargetMap.set(u, gapY);
-      }
+      gapUniverses.forEach((u) => disabledTargetMap.set(u, gapY));
     };
 
     if (hasTopDisabled) {
-      pushGap('top', topActive + 1, UNIVERSE_TOP, spreadMap.get(topActive) - halfGap);
+      pushGap('top', UNIVERSES.slice(0, topActiveIndex), spreadMap.get(topActive) - halfGap);
     }
 
     for (let i = 0; i < activeCount - 1; i += 1) {
       const upperActive = visibleUniverses[i];
       const lowerActive = visibleUniverses[i + 1];
-      if (upperActive - lowerActive - 1 >= 1) {
+      const upperIndex = UNIVERSES.indexOf(upperActive);
+      const lowerIndex = UNIVERSES.indexOf(lowerActive);
+      if (lowerIndex - upperIndex > 1) {
         const gapY = (spreadMap.get(upperActive) + spreadMap.get(lowerActive)) / 2;
-        pushGap('mid', lowerActive + 1, upperActive - 1, gapY);
+        pushGap('mid', UNIVERSES.slice(upperIndex + 1, lowerIndex), gapY);
       }
     }
 
     if (hasBottomDisabled) {
       pushGap(
         'bot',
-        UNIVERSE_BOTTOM,
-        bottomActive - 1,
+        UNIVERSES.slice(bottomActiveIndex + 1),
         spreadMap.get(bottomActive) + halfGap
       );
     }
@@ -600,6 +653,73 @@ export default function MultiverseTimeline() {
       gapYByDisabledUniverse: disabledTargetMap,
     };
   }, [visibleUniverses, layout]);
+
+  const smoothstep = (year, date, halfWidth = 1 / 24) => {
+    const t = clamp01((year - (date - halfWidth)) / (2 * halfWidth));
+    return t * t * (3 - 2 * t);
+  };
+  const baseLineY = (u) =>
+    spreadYByUniverse.get(u) ??
+    gapYByDisabledUniverse.get(u) ??
+    layout.getUniverseY(u);
+  const mergedStageY = () => {
+    const m1 = baseLineY(832) + (baseLineY(833) - baseLineY(832)) / 3;
+    const m2 = baseLineY(831) + (m1 - baseLineY(831)) / 3;
+    const m3 = baseLineY(830) + (m2 - baseLineY(830)) / 3;
+    return [m1, m2, m3];
+  };
+  // By 2027 #831-#833 are treated as non-existent: rows re-space without them
+  const normalizedY = (u) => {
+    // Re-space without #831-#833: active lines evenly spaced; an inactive
+    // line sits midway between its neighbouring active lines (half-gap)
+    const all = UNIVERSES.filter((v) => ![831, 832, 833].includes(v));
+    const actives = all.filter((v) => activeUniverses.has(v));
+    if (actives.length === 0) return baseLineY(u);
+    const hasTop = all.indexOf(actives[0]) > 0;
+    const hasBottom = all.indexOf(actives[actives.length - 1]) < all.length - 1;
+    const units =
+      (hasTop ? 0.5 : 0) + Math.max(0, actives.length - 1) + (hasBottom ? 0.5 : 0);
+    const gapPx = units > 0 ? (layout.maxY - layout.minY) / units : 0;
+    const activeY = (v) =>
+      actives.length === 1
+        ? layout.originY
+        : layout.minY + ((hasTop ? 0.5 : 0) + actives.indexOf(v)) * gapPx;
+    if (activeUniverses.has(u)) return activeY(u);
+    const ui = all.indexOf(u);
+    const above = [...actives].reverse().find((v) => all.indexOf(v) < ui);
+    const below = actives.find((v) => all.indexOf(v) > ui);
+    if (above && below) return (activeY(above) + activeY(below)) / 2;
+    if (below) return activeY(below) - gapPx / 2;
+    if (above) return activeY(above) + gapPx / 2;
+    return baseLineY(u);
+  };
+  // Normalization runs from 31 Dec 2026, over a fixed 5% of viewport width
+  const normalizationProgress = (year) => {
+    const startX = layout.yearToX(2026 + 364 / 365);
+    const widthPx = viewportSize.width * 0.05;
+    const x = layout.yearToX(year);
+    const t = clamp01((x - startX) / Math.max(1, widthPx));
+    return t * t * (3 - 2 * t);
+  };
+  const getLineY = (u, year) => {
+    let y;
+    if (!MERGE_UNIVERSES.includes(u)) {
+      y = baseLineY(u);
+    } else {
+      const [m1, m2, m3] = mergedStageY();
+      y = baseLineY(u);
+      if (u === 833 || u === 832) y += (m1 - y) * smoothstep(year, MERGE_DATES[0]);
+      if (u !== 830) y += (m2 - y) * smoothstep(year, MERGE_DATES[1]);
+      y += (m3 - y) * smoothstep(year, MERGE_DATES[2]);
+    }
+    const repU = MERGE_UNIVERSES.includes(u) ? 830 : u;
+    if (year > 2026 + 364 / 365 - 0.01) {
+      y += (normalizedY(repU) - y) * normalizationProgress(year);
+    }
+    return y;
+  };
+  const trackedYear = layout.xToPostYear(scrollLeft + STICKY_TAG_LEFT);
+  const mergeLabelFade = smoothstep(trackedYear, MERGE_DATES[1]);
 
   const isCompactX = hZoom === 1;
   const isCompactY = vZoom === 1;
@@ -685,7 +805,7 @@ export default function MultiverseTimeline() {
     if (!selectedGroupId) return [selectedEvent];
     return visibleEvents
       .filter((evt) => evt.groupId === selectedGroupId)
-      .sort((a, b) => (b.universe ?? 0) - (a.universe ?? 0));
+      .sort((a, b) => UNIVERSES.indexOf(a.universe) - UNIVERSES.indexOf(b.universe));
   }, [selectedEvent, selectedGroupId, visibleEvents]);
 
   const isGroupPopup = activeGroupEvents.length > 1;
@@ -733,10 +853,10 @@ export default function MultiverseTimeline() {
     setModalConfig({ type: 'all' });
   };
 
-  const openRangeModal = (minNum, maxNum) => {
+  const openRangeModal = (gap) => {
     if (isZoomAnimating) return;
     setDraftUniverses(new Set(activeUniverses));
-    setModalConfig({ type: 'range', min: minNum, max: maxNum });
+    setModalConfig({ type: 'range', min: gap.minNum, max: gap.maxNum, universes: gap.universes });
   };
 
   const closeUniverseModal = () => {
@@ -746,12 +866,8 @@ export default function MultiverseTimeline() {
 
   const modalUniverses = useMemo(() => {
     if (!modalConfig) return [];
-    if (modalConfig.type === 'all') return UNIVERSES;
-    const list = [];
-    for (let u = modalConfig.min; u <= modalConfig.max; u += 1) {
-      list.push(u);
-    }
-    return list;
+    if (modalConfig.type === 'all') return MODAL_UNIVERSES;
+    return modalConfig.universes || [];
   }, [modalConfig]);
 
   const toggleDraftUniverse = (universeNumber) => {
@@ -789,7 +905,7 @@ export default function MultiverseTimeline() {
     setModalConfig(null);
   };
 
-  const canPan = hZoom > 1 || vZoom > 1;
+  const canPan = hZoom > 1 || vZoom > 1 || layout.canvasWidth > viewportSize.width;
 
   const handleScroll = (e) => {
     setScrollLeft(e.currentTarget.scrollLeft);
@@ -832,7 +948,7 @@ export default function MultiverseTimeline() {
     if (Math.abs(walkX) > 4 || Math.abs(walkY) > 4) {
       dragState.current.moved = true;
     }
-    if (hZoom > 1) {
+    if (hZoom > 1 || layout.canvasWidth > container.clientWidth) {
       container.scrollLeft = dragState.current.scrollLeft - walkX;
     }
     if (vZoom > 1) {
@@ -866,15 +982,12 @@ export default function MultiverseTimeline() {
 
   const getEventY = (evt) => {
     if (evt.universe === null) return layout.originY;
-    return spreadYByUniverse.get(evt.universe) ?? layout.getUniverseY(evt.universe);
+    return getLineY(evt.universe, evt.year);
   };
 
   const getArrowY = (evt) => {
     if (evt.universe === null) return layout.originY;
-    if (activeUniverses.has(evt.universe)) {
-      return spreadYByUniverse.get(evt.universe);
-    }
-    return gapYByDisabledUniverse.get(evt.universe);
+    return getLineY(evt.universe, evt.year);
   };
 
   const getArrowOpacity = (x1, x2, midX, fromEvt, toEvt) => {
@@ -1004,58 +1117,20 @@ export default function MultiverseTimeline() {
               type="button"
               disabled={isZoomAnimating}
               onClick={openAllUniversesModal}
+              aria-label={`Select universes (${activeUniverses.size}/${UNIVERSES.length})`}
+              title={`Universes (${activeUniverses.size}/${UNIVERSES.length})`}
             >
-              Universes ({activeUniverses.size}/{UNIVERSES.length})
+              🌐
             </button>
-          </div>
-
-          {/* Top-right Horizontal & Vertical 1x / 2x / 4x Zoom Toggles */}
-          <div className="zoom-controls-group">
-            <div
-              className="zoom-toggle"
-              role="group"
-              aria-label="Horizontal zoom level"
-              title="Horizontal zoom"
+            <button
+              type="button"
+              disabled={isZoomAnimating}
+              onClick={() => setIsZoomModalOpen(true)}
+              aria-label="Zoom settings"
+              title="Zoom"
             >
-              <span className="zoom-axis-label" aria-hidden="true">
-                ↔
-              </span>
-              {ZOOM_LEVELS.map((level) => (
-                <button
-                  key={`h-${level}`}
-                  type="button"
-                  disabled={isZoomAnimating}
-                  aria-pressed={hZoom === level}
-                  className={`zoom-btn ${hZoom === level ? 'is-active' : ''}`}
-                  onClick={() => handleHorizontalZoomChange(level)}
-                >
-                  {level}x
-                </button>
-              ))}
-            </div>
-
-            <div
-              className="zoom-toggle"
-              role="group"
-              aria-label="Vertical zoom level"
-              title="Vertical zoom"
-            >
-              <span className="zoom-axis-label" aria-hidden="true">
-                ↕
-              </span>
-              {ZOOM_LEVELS.map((level) => (
-                <button
-                  key={`v-${level}`}
-                  type="button"
-                  disabled={isZoomAnimating}
-                  aria-pressed={vZoom === level}
-                  className={`zoom-btn ${vZoom === level ? 'is-active' : ''}`}
-                  onClick={() => handleVerticalZoomChange(level)}
-                >
-                  {level}x
-                </button>
-              ))}
-            </div>
+              🔍
+            </button>
           </div>
         </div>
       </header>
@@ -1168,6 +1243,71 @@ export default function MultiverseTimeline() {
               const transCtrl2X =
                 transitionStartX + (transitionEndX - transitionStartX) * 0.55;
 
+              if (MERGE_UNIVERSES.includes(universeNumber)) {
+                const startPath = [
+                  `M ${splitX} ${originY}`,
+                  `C ${ctrl1X} ${originY}, ${ctrl2X} ${origY}, ${branchEndX} ${origY}`,
+                  `L ${transitionStartX} ${origY}`,
+                  `C ${transCtrl1X} ${origY}, ${transCtrl2X} ${baseLineY(universeNumber)}, ${transitionEndX} ${baseLineY(universeNumber)}`,
+                ].join(' ');
+                const bounds = [
+                  transitionEndX,
+                  ...MERGE_DATES.map((d) => yearToX(d)),
+                  canvasWidth,
+                ];
+                const constituents = [
+                  [universeNumber],
+                  [833, 832],
+                  [833, 832, 831],
+                  [830],
+                ];
+                return (
+                  <g key={universeNumber}>
+                    <path
+                      d={startPath}
+                      fill="none"
+                      stroke={isOn ? '#b6ff00' : 'rgba(182, 255, 0, 0.78)'}
+                      strokeWidth={isCompactY ? 1.7 : 2.2}
+                    />
+                    {bounds.slice(0, -1).map((x0, segIdx) => {
+                      const x1 = bounds[segIdx + 1];
+                      if (x1 <= x0) return null;
+                      const segActive = constituents[segIdx].some((u) =>
+                        activeUniverses.has(u)
+                      );
+                      if (!segActive && segIdx < 3) return null; // no dashed line after merge
+                      const dashed83X = segIdx === 3 && !activeUniverses.has(830);
+                      const pts = [];
+                      for (let x = x0; x <= x1; x += 6) {
+                        pts.push(
+                          `${x === x0 ? 'M' : 'L'} ${x} ${getLineY(universeNumber, layout.xToPostYear(x))}`
+                        );
+                      }
+                      pts.push(
+                        `L ${x1} ${getLineY(universeNumber, layout.xToPostYear(x1))}`
+                      );
+                      return (
+                        <path
+                          key={segIdx}
+                          d={pts.join(' ')}
+                          fill="none"
+                          stroke={
+                            segActive
+                              ? (isOn && segIdx < 3) || (segIdx === 3 && activeUniverses.has(830))
+                                ? '#b6ff00'
+                                : 'rgba(182, 255, 0, 0.85)'
+                              : 'rgba(182, 255, 0, 0.48)'
+                          }
+                          strokeWidth={isCompactY ? 1.7 : 2.2}
+                          strokeDasharray={dashed83X ? '2 6' : undefined}
+                          strokeLinecap="round"
+                        />
+                      );
+                    })}
+                  </g>
+                );
+              }
+
               if (!isOn) {
                 const targetGapY = gapYByDisabledUniverse.get(universeNumber) ?? origY;
 
@@ -1202,12 +1342,23 @@ export default function MultiverseTimeline() {
 
               const spreadY = spreadYByUniverse.get(universeNumber);
 
+              const octX = yearToX(MERGE_DATES[0]);
+              const tailPts = [];
+              for (let x = octX; x <= canvasWidth; x += 6) {
+                tailPts.push(
+                  `L ${x} ${getLineY(universeNumber, layout.xToPostYear(x))}`
+                );
+              }
+              tailPts.push(
+                `L ${canvasWidth} ${getLineY(universeNumber, layout.xToPostYear(canvasWidth))}`
+              );
               const fullActivePath = [
                 `M ${splitX} ${originY}`,
                 `C ${ctrl1X} ${originY}, ${ctrl2X} ${origY}, ${branchEndX} ${origY}`,
                 `L ${transitionStartX} ${origY}`,
                 `C ${transCtrl1X} ${origY}, ${transCtrl2X} ${spreadY}, ${transitionEndX} ${spreadY}`,
-                `L ${canvasWidth} ${spreadY}`,
+                `L ${octX} ${spreadY}`,
+                ...tailPts,
               ].join(' ');
 
               return (
@@ -1229,19 +1380,54 @@ export default function MultiverseTimeline() {
             })}
 
             {/* Thin Dotted Lines for Disabled Gaps (middle + outer half-gaps, no circles) */}
-            {disabledGapLines.map((gap) => (
-              <line
-                key={gap.id}
-                x1={transitionEndX}
-                y1={gap.y}
-                x2={canvasWidth}
-                y2={gap.y}
-                stroke="rgba(182, 255, 0, 0.48)"
-                strokeWidth={1.4}
-                strokeDasharray="2 6"
-                strokeLinecap="round"
-              />
-            ))}
+            {disabledGapLines.map((gap) => {
+              const mergeOnly = gap.universes.every((u) =>
+                MERGE_UNIVERSES.includes(u)
+              );
+              const x2 = mergeOnly
+                ? yearToX(
+                    MERGE_DATES[
+                      Math.min(
+                        ...gap.universes.map((u) =>
+                          u === 830 ? 2 : u === 831 ? 1 : 0
+                        )
+                      )
+                    ]
+                  )
+                : canvasWidth;
+              const normGapY =
+                gap.universes
+                  .filter((u) => ![831, 832, 833].includes(u))
+                  .reduce((sum, u) => sum + normalizedY(u), 0) /
+                Math.max(
+                  1,
+                  gap.universes.filter((u) => ![831, 832, 833].includes(u))
+                    .length
+                );
+              const pts = [`M ${transitionEndX} ${gap.y}`];
+              const decX = yearToX(MERGE_DATES[2]);
+              if (x2 > decX) {
+                pts.push(`L ${decX} ${gap.y}`);
+                for (let x = decX; x <= x2; x += 6) {
+                  const yr = layout.xToPostYear(x);
+                  pts.push(
+                    `L ${x} ${gap.y + (normGapY - gap.y) * normalizationProgress(yr)}`
+                  );
+                }
+              }
+              pts.push(`L ${x2} ${mergeOnly ? gap.y : normGapY}`);
+              return (
+                <path
+                  key={gap.id}
+                  d={pts.join(' ')}
+                  fill="none"
+                  stroke="rgba(182, 255, 0, 0.48)"
+                  strokeWidth={1.4}
+                  strokeDasharray="2 6"
+                  strokeLinecap="round"
+                />
+              );
+            })}
 
             {/* 40 AD Fracture Anchor */}
             <circle cx={splitX} cy={originY} r={isCompactY ? 5 : 6} fill="#b6ff00" />
@@ -1351,7 +1537,18 @@ export default function MultiverseTimeline() {
                     className={`sticky-short-tag ${isLocked ? 'is-locked' : ''} ${
                       isCompactY ? 'is-compact' : ''
                     }`}
-                    style={{ top: `${spreadYByUniverse.get(universeNumber)}px` }}
+                    style={
+                      MERGE_UNIVERSES.includes(universeNumber)
+                        ? {
+                            top: `${getLineY(universeNumber, trackedYear)}px`,
+                            opacity: 1 - mergeLabelFade,
+                            pointerEvents:
+                              mergeLabelFade > 0.95 ? 'none' : undefined,
+                          }
+                        : {
+                            top: `${getLineY(universeNumber, trackedYear)}px`,
+                          }
+                    }
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleUniverseImmediate(universeNumber);
@@ -1361,6 +1558,26 @@ export default function MultiverseTimeline() {
                   </button>
                 );
               })}
+
+              {mergeLabelFade > 0.02 && (
+                <button
+                  type="button"
+                  disabled={isZoomAnimating}
+                  title="Click to turn Univ #83X (merged #830-#833) on/off"
+                  className={`sticky-short-tag ${isCompactY ? 'is-compact' : ''}`}
+                  style={{
+                    top: `${getLineY(830, trackedYear)}px`,
+                    opacity: mergeLabelFade,
+                    pointerEvents: mergeLabelFade < 0.05 ? 'none' : undefined,
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleUniverseImmediate(830);
+                  }}
+                >
+                  #83X
+                </button>
+              )}
 
               {disabledGapLines.map((gap) => {
                 const isSingle = gap.minNum === gap.maxNum;
@@ -1377,13 +1594,28 @@ export default function MultiverseTimeline() {
                     className={`sticky-short-tag is-gap-tag ${
                       isCompactY ? 'is-compact' : ''
                     }`}
-                    style={{ top: `${gap.y}px` }}
+                    style={{
+                      top: `${
+                        gap.y +
+                        ((gap.universes
+                          .filter((u) => ![831, 832, 833].includes(u))
+                          .reduce((sum, u) => sum + normalizedY(u), 0) /
+                          Math.max(
+                            1,
+                            gap.universes.filter(
+                              (u) => ![831, 832, 833].includes(u)
+                            ).length
+                          )) -
+                          gap.y) *
+                          normalizationProgress(trackedYear)
+                      }px`,
+                    }}
                     onClick={(e) => {
                       e.stopPropagation();
                       if (isSingle) {
                         toggleUniverseImmediate(gap.minNum);
                       } else {
-                        openRangeModal(gap.minNum, gap.maxNum);
+                        openRangeModal(gap);
                       }
                     }}
                   >
@@ -1489,14 +1721,6 @@ export default function MultiverseTimeline() {
                 </span>
               </div>
 
-              {(popupDisplayEvent.era || groupUniverseSubtitle) && (
-                <div className="event-popover-era">
-                  {popupDisplayEvent.era ? popupDisplayEvent.era : ''}
-                  {popupDisplayEvent.era && groupUniverseSubtitle ? ' · ' : ''}
-                  {groupUniverseSubtitle || ''}
-                </div>
-              )}
-
               <h2 className="event-popover-title">
                 {isGroupPopup
                   ? popupDisplayEvent.groupTitle || popupDisplayEvent.title
@@ -1507,6 +1731,17 @@ export default function MultiverseTimeline() {
                   ? popupDisplayEvent.groupDescription || popupDisplayEvent.description
                   : popupDisplayEvent.description}
               </p>
+
+              <div className="event-popover-tags">
+                {(isGroupPopup
+                  ? activeGroupEvents.map((e) => e.universe)
+                  : [popupDisplayEvent.universe]
+                ).map((u) => (
+                  <span key={u ?? 'prime'} className="event-tag-pill">
+                    {u === null ? 'Prime Timeline' : `#${u}`}
+                  </span>
+                ))}
+              </div>
 
               <div className="event-popover-footer">
                 <a
@@ -1553,7 +1788,9 @@ export default function MultiverseTimeline() {
                     : `Select Universes (#${modalConfig.min} - #${modalConfig.max})`}
                 </h2>
                 <p className="universe-modal-subtitle">
-                  {selectedInModalCount} of {modalUniverses.length} selected
+                  {modalConfig.type === 'all'
+                    ? `${modalUniverses.filter((u) => u !== '8XX' && draftUniverses.has(u)).length}+${draftUniverses.has('8XX') ? 1 : 0} out of 20+1 Universes`
+                    : `${selectedInModalCount} of ${modalUniverses.length} selected`}
                   {isOnlyOneDraft && (
                     <span className="min-one-badge"> · At least 1 total required</span>
                   )}
@@ -1561,11 +1798,11 @@ export default function MultiverseTimeline() {
               </div>
               <button
                 type="button"
-                className="action-chip"
-                onClick={selectAllInModal}
-                disabled={selectedInModalCount === modalUniverses.length}
+                className="modal-close-x"
+                aria-label="Close"
+                onClick={closeUniverseModal}
               >
-                Select All
+                ✕
               </button>
             </div>
 
@@ -1596,22 +1833,96 @@ export default function MultiverseTimeline() {
                   </label>
                 );
               })}
+              {modalConfig.type === 'all' && (
+                <>
+                  <span className="universe-grid-spacer" />
+                  <span className="universe-grid-spacer" />
+                  <button
+                    type="button"
+                    className="action-chip universe-grid-action"
+                    onClick={selectAllInModal}
+                    disabled={selectedInModalCount === modalUniverses.length}
+                  >
+                    Select All
+                  </button>
+                  <button
+                    type="button"
+                    className="modal-btn modal-btn-confirm universe-grid-action"
+                    onClick={confirmUniverseSelection}
+                  >
+                    Confirm
+                  </button>
+                </>
+              )}
             </div>
 
+            {modalConfig.type !== 'all' && (
+              <div className="universe-modal-footer">
+                <button
+                  type="button"
+                  className="modal-btn modal-btn-confirm"
+                  onClick={confirmUniverseSelection}
+                >
+                  Confirm
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Zoom Modal */}
+      {isZoomModalOpen && (
+        <div
+          className="universe-modal-backdrop"
+          role="presentation"
+          onClick={() => setIsZoomModalOpen(false)}
+        >
+          <div
+            className="universe-modal zoom-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="zoom-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="universe-modal-header">
+              <h2 id="zoom-modal-title">Zoom</h2>
+            </div>
+            <div className="zoom-slider-row">
+              <label htmlFor="h-zoom-slider">↔ Horizontal zoom</label>
+              <input
+                id="h-zoom-slider"
+                type="range"
+                min="1"
+                max="4"
+                step="0.1"
+                value={hZoom}
+                disabled={isZoomAnimating}
+                onChange={(e) => handleHorizontalZoomChange(Number(e.target.value))}
+              />
+              <span className="zoom-slider-value">{hZoom.toFixed(1)}x</span>
+            </div>
+            <div className="zoom-slider-row">
+              <label htmlFor="v-zoom-slider">↕ Vertical zoom</label>
+              <input
+                id="v-zoom-slider"
+                type="range"
+                min="1"
+                max="4"
+                step="0.1"
+                value={vZoom}
+                disabled={isZoomAnimating}
+                onChange={(e) => handleVerticalZoomChange(Number(e.target.value))}
+              />
+              <span className="zoom-slider-value">{vZoom.toFixed(1)}x</span>
+            </div>
             <div className="universe-modal-footer">
               <button
                 type="button"
-                className="modal-btn modal-btn-close"
-                onClick={closeUniverseModal}
-              >
-                Close
-              </button>
-              <button
-                type="button"
                 className="modal-btn modal-btn-confirm"
-                onClick={confirmUniverseSelection}
+                onClick={() => setIsZoomModalOpen(false)}
               >
-                Confirm
+                Done
               </button>
             </div>
           </div>
