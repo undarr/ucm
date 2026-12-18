@@ -735,6 +735,8 @@ export const SINGLE_EVENTS = [
     title: '劉破崙時代與戰敗放逐',
     description:
       '1799 劉破崙建立睿政府，1804 稱帝並頒布《劉破崙法典》，確立「四零十（4-0-10）學制」（讀4年小學後年齡歸0歲，再讀10年中學）。#824 劉破崙於1813 第一級學校之戰戰敗，放逐九龍真光；1815 西九龍戰役再敗，放逐聖保羅，1821 離世。',
+    zoom: new ZoomTime(1789, 1821, '1789 (8789)', '1821 (8821)', 'zt-laupoleon'),
+    zoomtimeid: 'zt-laupoleon',
     url: 'https://undarfly.netlify.app',
   },
   {
@@ -746,6 +748,8 @@ export const SINGLE_EVENTS = [
     title: '劉破崙時代與戰敗放逐',
     description:
       '1799 劉破崙建立睿政府，1804 稱帝並頒布《劉破崙法典》，確立「四零十（4-0-10）學制」（讀4年小學後年齡歸0歲，再讀10年中學）。#825 劉破崙於1813 第一級學校之戰戰敗，放逐九龍真光；1815 西九龍戰役再敗，放逐聖保羅，1821 離世。',
+    zoom: new ZoomTime(1789, 1821, '1789 (8789)', '1821 (8821)', 'zt-laupoleon'),
+    zoomtimeid: 'zt-laupoleon',
     url: 'https://undarfly.netlify.app',
   },
   {
@@ -757,6 +761,8 @@ export const SINGLE_EVENTS = [
     title: '劉破崙時代與戰敗放逐',
     description:
       '1799 劉破崙建立睿政府，1804 稱帝並頒布《劉破崙法典》，確立「四零十（4-0-10）學制」（讀4年小學後年齡歸0歲，再讀10年中學）。#826 劉破崙於1813 第一級學校之戰戰敗，放逐九龍真光；1815 西九龍戰役再敗，放逐聖保羅，1821 離世。',
+    zoom: new ZoomTime(1789, 1821, '1789 (8789)', '1821 (8821)', 'zt-laupoleon'),
+    zoomtimeid: 'zt-laupoleon',
     url: 'https://undarfly.netlify.app',
   },
   {
@@ -768,6 +774,8 @@ export const SINGLE_EVENTS = [
     title: '劉破崙時代與戰敗放逐',
     description:
       '1799 劉破崙建立睿政府，1804 稱帝並頒布《劉破崙法典》，確立「四零十（4-0-10）學制」（讀4年小學後年齡歸0歲，再讀10年中學）。#827 劉破崙於1813 第一級學校之戰戰敗，放逐九龍真光；1815 西九龍戰役再敗，放逐聖保羅，1821 離世。',
+    zoom: new ZoomTime(1789, 1821, '1789 (8789)', '1821 (8821)', 'zt-laupoleon'),
+    zoomtimeid: 'zt-laupoleon',
     url: 'https://undarfly.netlify.app',
   },
   {
@@ -779,6 +787,8 @@ export const SINGLE_EVENTS = [
     title: '劉破崙時代與戰敗放逐',
     description:
       '1799 劉破崙建立睿政府，1804 稱帝並頒布《劉破崙法典》，確立「四零十（4-0-10）學制」（讀4年小學後年齡歸0歲，再讀10年中學）。#828 劉破崙於1813 第一級學校之戰戰敗，放逐九龍真光；1815 西九龍戰役再敗，放逐聖保羅，1821 離世。',
+    zoom: new ZoomTime(1789, 1821, '1789 (8789)', '1821 (8821)', 'zt-laupoleon'),
+    zoomtimeid: 'zt-laupoleon',
     url: 'https://undarfly.netlify.app',
   },
   {
@@ -790,6 +800,8 @@ export const SINGLE_EVENTS = [
     title: '劉破崙時代與戰敗放逐',
     description:
       '1799 劉破崙建立睿政府，1804 稱帝並頒布《劉破崙法典》，確立「四零十（4-0-10）學制」（讀4年小學後年齡歸0歲，再讀10年中學）。#829 劉破崙於1813 第一級學校之戰戰敗，放逐九龍真光；1815 西九龍戰役再敗，放逐聖保羅，1821 離世。',
+    zoom: new ZoomTime(1789, 1821, '1789 (8789)', '1821 (8821)', 'zt-laupoleon'),
+    zoomtimeid: 'zt-laupoleon',
     url: 'https://undarfly.netlify.app',
   },
   {
@@ -801,6 +813,8 @@ export const SINGLE_EVENTS = [
     title: '劉破崙時代與戰敗放逐',
     description:
       '1799 劉破崙建立睿政府，1804 稱帝並頒布《劉破崙法典》，確立「四零十（4-0-10）學制」（讀4年小學後年齡歸0歲，再讀10年中學）。#830 劉破崙於1813 第一級學校之戰戰敗，放逐九龍真光；1815 西九龍戰役再敗，放逐聖保羅，1821 離世。',
+    zoom: new ZoomTime(1789, 1821, '1789 (8789)', '1821 (8821)', 'zt-laupoleon'),
+    zoomtimeid: 'zt-laupoleon',
     url: 'https://undarfly.netlify.app',
   },
   {
@@ -812,6 +826,8 @@ export const SINGLE_EVENTS = [
     title: '劉破崙時代與戰敗放逐',
     description:
       '8799 劉破崙建立睿政府，8804 稱帝並頒布《劉破崙法典》，確立「四零十（4-0-10）學制」（讀4年小學後年齡歸0歲，再讀10年中學）。#831 劉破崙於8813 第一級學校之戰戰敗，放逐九龍真光；8815 西九龍戰役再敗，放逐聖保羅，8821 離世。',
+    zoom: new ZoomTime(1789, 1821, '1789 (8789)', '1821 (8821)', 'zt-laupoleon'),
+    zoomtimeid: 'zt-laupoleon',
     url: 'https://undarfly.netlify.app',
   },
   {
@@ -823,6 +839,8 @@ export const SINGLE_EVENTS = [
     title: '劉破崙時代、「四零十學制」與統一歐陽西九',
     description:
       '8799 劉破崙建立睿政府，8804 稱帝並頒布《劉破崙法典》，確立「四零十（4-0-10）學制」（讀4年小學後年齡歸0歲，再讀10年中學）。#832 劉破崙於8813 第一級學校之戰勝出，8820 統一歐陽西九（Euro Yeung West 9）。',
+    zoom: new ZoomTime(1789, 1821, '1789 (8789)', '1821 (8821)', 'zt-laupoleon'),
+    zoomtimeid: 'zt-laupoleon',
     url: 'https://undarfly.netlify.app',
   },
   {
@@ -834,6 +852,8 @@ export const SINGLE_EVENTS = [
     title: '劉破崙時代、「四零十學制」與統一歐陽西九',
     description:
       '8799 劉破崙建立睿政府，8804 稱帝並頒布《劉破崙法典》，確立「四零十（4-0-10）學制」（讀4年小學後年齡歸0歲，再讀10年中學）。#833 劉破崙於8813 第一級學校之戰勝出，8820 統一歐陽西九（Euro Yeung West 9）。',
+    zoom: new ZoomTime(1789, 1821, '1789 (8789)', '1821 (8821)', 'zt-laupoleon'),
+    zoomtimeid: 'zt-laupoleon',
     url: 'https://undarfly.netlify.app',
   },
   {
